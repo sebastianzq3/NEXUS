@@ -1,7 +1,7 @@
-# Arquitectura Propuesta y Evolución N-Capas (Hito 4)
+# Arquitectura Propuesta y Evolución N-Capas
 
 ## 1. Estado de Avance de la Migración
-La evolución técnica y arquitectónica de **NEXUS** ha alcanzado sus dos hitos estratégicos:
+Evolución técnica y arquitectónica de **NEXUS**. Las fases 1 a 3 describen cada entrega tal como fue en su momento.
 
 - **Fase 1 (COMPLETADA — v1.0.0):**
   - Migración total desde consola hacia **Windows Forms** con arquitectura *Event-Driven*.
@@ -22,36 +22,29 @@ La evolución técnica y arquitectónica de **NEXUS** ha alcanzado sus dos hitos
   - Figuras vectoriales GDI+ y controles propios (botones, diálogos, barras de paneles).
   - Servicio de audio desacoplado con efectos generados o personalizados.
 
+- **Fase 4 (COMPLETADA — v2.0.0, preparación para el despliegue):**
+  - Dominio y persistencia en la biblioteca `NEXUS.Core`, con pruebas automatizadas.
+  - Acceso a datos asíncrono, guardado en segundo plano y copias pendientes.
+  - Esquema 2: perfiles por usuario, expedición reanudable, historial y administración de preguntas.
+  - Scripts de despliegue, copias de seguridad e instalador 2.0.0.
+
 ### Propuestas pendientes
-1. Mover las clases del dominio y las reglas fuera de `Form1.cs` a una biblioteca propia.
-2. Convertir el acceso a SQL Server a `async/await`.
-3. Registrar las incursiones en `T_Historial_Incursiones`.
-4. Impedir que un perfil purgado vuelva a guardarse y pedir confirmación al sobrescribir un nombre.
+1. Probar el despliegue en Linux y la conexión por red en un servidor real.
+2. Poner una API entre el juego y la base si se publica fuera de una red de confianza.
+3. Firmar digitalmente el ejecutable y automatizar la compilación y las pruebas.
 
 ---
 
 ## 2. Capas del Sistema
 
-Las capas son una separación **lógica**: hoy conviven en el proyecto `src/NEXUS.UI`.
+| Capa | Proyecto | Componentes |
+| :--- | :--- | :--- |
+| Presentación | `NEXUS.UI` | `Form1`, ventanas modales, `Controls/`, `Rendering/`, `Audio/` |
+| Dominio | `NEXUS.Core/Domain` | Entidades, combate, expedición, mapa y Atlas |
+| Acceso a datos | `NEXUS.Core/Persistence` | `IGameRepository`, JSON, SQL Server y `SaveCoordinator` |
+| Almacenamiento | `database/` | Tablas, procedimientos y roles |
 
-### 2.1. Capa de Presentación (proyecto `NEXUS.UI`)
-Proyecto de tipo *Windows Forms App* (`net10.0-windows`).
-- **Responsabilidad:** Capturar teclado, ratón y temporizadores, pintar con GDI+ en `BufferedCanvas`, adaptar el diseño a la ventana, reproducir sonidos y ofrecer la selección de persistencia.
-- **Componentes:** `SplashForm`, `Form1` (perfiles, HUD, panel táctico y registro), los controles de `Controls/`, `Rendering/`, `Audio/` y los modales (combate, trivia, inventario, tienda y Atlas).
-
-### 2.2. Capa de Entidades y Lógica de Negocio (clases en `Form1.cs`)
-- **Entidades de Dominio:** `Entidad`, `Usuario`, `Enemigo`, `Realidad`, `Objeto`, `EntidadIris`, `AtlasRealidades`, `PreguntaCSharp`.
-- **Servicios y Reglas:**
-  - Validación de exploración y consumo de energía cuántica cada 3 pasos.
-  - Combate por turnos con probabilidades de impacto y escape.
-  - Banco didáctico barajado con Fisher-Yates y alimentación opcional desde SQL Server.
-  - Monitoreo de estabilidad multiversal e intervención del enjambre antagonista I.R.I.S.
-
-### 2.3. Capa de Acceso a Datos (`NexusSqlService`)
-- **Responsabilidad:** Encapsular la conectividad con Microsoft SQL Server mediante ADO.NET (`Microsoft.Data.SqlClient`), garantizando:
-  - **Consultas 100% Parametrizadas:** Prevención absoluta de inyección SQL.
-  - **Transacciones ACID Explícitas (`SqlTransaction`):** Guardado integral de cabecera, realidad, ítems y observaciones dentro de una sola unidad de trabajo atómica.
-  - **Procedimientos Almacenados:** Reducción de tráfico de red y encapsulamiento de lógica relacional en la base de datos (`sp_GuardarPartidaCabecera`, `sp_CargarPartidaPorNombre`, `sp_ListarPerfiles`, `sp_EliminarPerfil`, `sp_ObtenerPreguntasCSharp`).
+El detalle y el diagrama de clases están en [current-architecture.md](current-architecture.md).
 
 ---
 
@@ -59,54 +52,20 @@ Proyecto de tipo *Windows Forms App* (`net10.0-windows`).
 
 ```mermaid
 flowchart TD
-    subgraph Presentacion ["CAPA DE PRESENTACIÓN (Interfaz / GUI)"]
-        UI_SPLASH["SplashForm (pantalla completa)"]
-        UI_MAIN["Form1 (HUD + Mapa GDI+ + Panel Táctico)"]
-        UI_PERSIST["Selector de Persistencia (JSON vs SQL Server)"]
-    end
-
-    subgraph Negocio ["CAPA DE NEGOCIO (Dominio / BLL)"]
-        DOM_USUARIO["Usuario (Stats, Mochila, Métricas C#)"]
-        DOM_REALIDAD["Realidad (Estabilidad, Anomalía, Mapa 40x20)"]
-        DOM_BANCO["CSharpQuestionBank (28 preguntas + Fisher-Yates)"]
-    end
-
-    subgraph AccesoDatos ["CAPA DE ACCESO A DATOS (DAL)"]
-        DAL_JSON["Persistencia JSON (%LocalAppData%\\NEXUS\\Saves)"]
-        DAL_SQL["NexusSqlService (Microsoft.Data.SqlClient + SqlTransaction)"]
-    end
-
-    subgraph BaseDatos ["ALMACENAMIENTO RELACIONAL (NexusDB)"]
-        SQL_JUG["T_Jugadores"]
-        SQL_PAR["T_Partidas_Activas"]
-        SQL_INV["T_Inventarios"]
-        SQL_OBS["T_Observaciones"]
-        SQL_PREG["T_Preguntas_CSharp"]
-        SQL_HIST["T_Historial_Incursiones"]
-    end
-
-    UI_MAIN --> UI_PERSIST
-    UI_MAIN --> DOM_USUARIO
-    UI_MAIN --> DOM_REALIDAD
-    UI_MAIN --> DOM_BANCO
-
-    UI_PERSIST -- Modo JSON --> DAL_JSON
-    UI_PERSIST -- Modo SQL Server --> DAL_SQL
-
-    DAL_SQL --> SQL_JUG
-    DAL_SQL --> SQL_PAR
-    DAL_SQL --> SQL_INV
-    DAL_SQL --> SQL_OBS
-    DAL_SQL --> SQL_PREG
-    DAL_SQL --> SQL_HIST
+    UI["NEXUS.UI"] --> DOM["NEXUS.Core · Dominio"]
+    UI --> COORD["SaveCoordinator"]
+    COORD --> REPO{"IGameRepository"}
+    REPO -- Modo JSON --> JSON["%LocalAppData%\\NEXUS\\Saves"]
+    REPO -- Modo SQL Server --> SQL["Procedimientos almacenados"]
+    SQL --> BD[("NexusDB")]
+    TEST["NEXUS.Tests"] --> DOM
+    TEST --> REPO
 ```
 
 ---
 
 ## 4. Garantías de Supervivencia y Transaccionalidad
-Ante un evento de guardado en modo SQL Server:
-1. `NexusSqlService` abre una conexión `SqlConnection` hacia `NexusDB`.
-2. Se inicia una transacción atómica `conn.BeginTransaction()`.
-3. Se ejecuta `sp_GuardarPartidaCabecera` para sincronizar `T_Jugadores` y `T_Partidas_Activas`.
-4. Se sincronizan en cascada los registros de `T_Inventarios` y `T_Observaciones`.
-5. Se invoca `trans.Commit()`. Si cualquier operación genera una excepción, se ejecuta `trans.Rollback()`, asegurando que ninguna partida quede en estado inconsistente.
+1. La interfaz entrega una copia de la partida y sigue respondiendo.
+2. La copia queda en disco antes de enviarse.
+3. `sp_GuardarPartida` aplica jugador, partida, inventario, pistas e historial en **una transacción**; ante un error no cambia nada.
+4. El número de revisión impide que una copia antigua sobrescriba a una nueva, y un perfil purgado no se vuelve a crear.

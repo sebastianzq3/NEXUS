@@ -4,10 +4,12 @@
 En la versión inicial (**v1.0.0**), NEXUS almacenaba sus partidas en archivos planos JSON dentro de `%LocalAppData%\NEXUS\Saves\*.json`. Con el propósito de implementar **Operación Memoria (Hito 4 - UNIFRANZ)**, se diseñó e integró un sistema de persistencia relacional sobre **Microsoft SQL Server (NexusDB)**, operando en paralelo con el guardado en JSON mediante una **arquitectura de persistencia dual**.
 
 ### Beneficios del Modelo Relacional frente a Archivos Planos:
-- **Propiedades ACID Completas:** Atomicidad, Consistencia, Aislamiento y Durabilidad mediante transacciones explícitas (`SqlTransaction`). Si ocurre una falla a mitad del guardado, la base de datos realiza `ROLLBACK` y previene partidas a medio escribir o corruptas.
+- **Propiedades ACID Completas:** Atomicidad, Consistencia, Aislamiento y Durabilidad mediante una transacción dentro de `sp_GuardarPartida`. Si ocurre una falla a mitad del guardado, la base de datos realiza `ROLLBACK` y previene partidas a medio escribir o corruptas.
 - **Normalización en Tercera Forma Normal (3FN):** Los datos del jugador, el estado volátil de la realidad, los objetos de la mochila, las observaciones sensoriales y las trivias educativas no están mezclados en un solo bloque no estructurado, sino desacoplados en entidades relacionales conectadas por claves foráneas con eliminación en cascada (`ON DELETE CASCADE`).
 - **Consultas Parametrizadas y Seguridad:** Eliminación total de inyección SQL mediante el paso estricto de parámetros fuertemente tipados en ADO.NET (`Microsoft.Data.SqlClient`).
-- **Escalabilidad Educativa:** Centralización de las 28 preguntas técnicas de C# en una tabla de catálogo (`T_Preguntas_CSharp`), permitiendo incorporar nuevos reactivos o corregir explicaciones didácticas sin necesidad de recompilar `NEXUS.exe`.
+- **Escalabilidad Educativa:** Centralización de las 28 preguntas técnicas de C# en una tabla de catálogo (`T_Preguntas_CSharp`), que se administra desde el propio juego sin recompilar `NEXUS.exe`.
+
+La versión 2.0 añade la tabla `T_Version_Esquema`, el dueño de cada perfil, la expedición reanudable y el historial de incursiones.
 
 ---
 
@@ -22,7 +24,8 @@ erDiagram
     
     T_JUGADORES {
         int PK_JugadorId PK "IDENTITY(1,1)"
-        nvarchar Nombre UK "Unique, Designación Cadete"
+        nvarchar Propietario UK "Usuario de base de datos"
+        nvarchar Nombre UK "Único por propietario"
         int Edad "CHECK (Edad >= 18)"
         int Nivel "DEFAULT 1"
         int Experiencia "DEFAULT 0"
@@ -55,6 +58,18 @@ erDiagram
         bit Extraida "0=En curso, 1=Completada"
         bit Cartografiada "0=Oculto, 1=Mapeado"
         datetime2 FechaGuardado
+        nvarchar Mapa "800 casillas"
+        int PosX
+        int PosY
+        bit EnExpedicion
+        int ContadorPasos
+        tinyint TipoObjetivo
+        int MetaObjetivo
+        int ProgresoObjetivo
+        bit ObjetivoCompletado
+        int FragmentosExpedicion
+        bit CombatePendiente
+        bigint Revision
     }
 
     T_INVENTARIOS {
@@ -99,6 +114,15 @@ erDiagram
         int EstabilidadFinal "CHECK (0..100)"
         int FragmentosObtenidos "DEFAULT 0"
         datetime2 FechaFin
+        uniqueidentifier IdCliente UK "Único por jugador"
+        int CoordX "Sector del Atlas"
+        int CoordY
+    }
+
+    T_VERSION_ESQUEMA {
+        int Version PK
+        nvarchar Descripcion
+        datetime2 FechaAplicacion
     }
 ```
 
@@ -112,7 +136,8 @@ Entidad principal del cadete explorador. Conserva su perfil biométrico, progres
 | Campo | Tipo | Nulo | Restricción / Valor por Defecto | Descripción |
 | :--- | :--- | :---: | :--- | :--- |
 | `PK_JugadorId` | `INT` | NO | `IDENTITY(1,1) PRIMARY KEY` | Identificador único del explorador. |
-| `Nombre` | `NVARCHAR(50)` | NO | `UNIQUE` | Designación del cadete. Clave de búsqueda de perfil. |
+| `Propietario` | `NVARCHAR(128)` | NO | `DEFAULT USER_NAME()` | Usuario de base de datos dueño del perfil. |
+| `Nombre` | `NVARCHAR(50)` | NO | `UNIQUE (Propietario, Nombre)` | Designación del cadete. Clave de búsqueda dentro de cada propietario. |
 | `Edad` | `INT` | NO | `CHECK (Edad >= 18)` | Edad biométrica obligatoria validada en el registro. |
 | `Nivel` | `INT` | NO | `DEFAULT 1, CHECK (Nivel >= 1)` | Rango actual del explorador. |
 | `Experiencia` | `INT` | NO | `DEFAULT 0, CHECK (Experiencia >= 0)` | Experiencia acumulada (100 exp = 1 nivel + 1 punto de proficiencia). |
@@ -148,6 +173,14 @@ Mapea el estado actual de la realidad asignada y los recursos volátiles en jueg
 | `Extraida` | `BIT` | NO | `DEFAULT 0` | Indica si el sector ya fue estabilizado y extraído. |
 | `Cartografiada` | `BIT` | NO | `DEFAULT 0` | Reservado: el juego lo guarda pero todavía no lo activa. |
 | `FechaGuardado` | `DATETIME2(3)`| NO | `DEFAULT SYSDATETIME()` | Timestamp exacto del guardado de la partida. |
+| `Mapa` | `NVARCHAR(800)` | SÍ | - | Las 20 filas de 40 casillas, una tras otra. Nulo en partidas de la versión 1. |
+| `PosX`, `PosY` | `INT` | SÍ | - | Casilla del cadete. |
+| `EnExpedicion` | `BIT` | NO | `DEFAULT 0` | La partida se continúa en exploración. |
+| `ContadorPasos` | `INT` | NO | `DEFAULT 0` | Pasos acumulados hacia el consumo de energía. |
+| `TipoObjetivo`, `MetaObjetivo`, `ProgresoObjetivo`, `ObjetivoCompletado` | `TINYINT`, `INT`, `INT`, `BIT` | NO | `0, 3, 0, 0` | Objetivo extra de la incursión. |
+| `FragmentosExpedicion` | `INT` | NO | `DEFAULT 0` | Fragmentos ganados en la incursión actual. |
+| `CombatePendiente` | `BIT` | NO | `DEFAULT 0` | Hay un combate que reanudar. |
+| `Revision` | `BIGINT` | NO | `DEFAULT 0` | Crece con cada guardado; impide que una copia antigua pise a una nueva. |
 
 ### 3.3. `dbo.T_Inventarios`
 Registra los artefactos tácticos en posesión del explorador. Relación **1 a N** con `T_Jugadores`.
@@ -160,7 +193,7 @@ Registra los artefactos tácticos en posesión del explorador. Relación **1 a N
 | `TipoAnomalia` | `TINYINT` | NO | `CHECK (TipoAnomalia BETWEEN 0 AND 3)` | Anomalía específica que este objeto contrarresta. |
 | `Descripcion` | `NVARCHAR(300)`| SÍ | - | Lore y explicación didáctica del objeto. |
 | `UsosRestantes` | `INT` | NO | `CHECK (UsosRestantes > 0)` | Durabilidad / cantidad de usos antes de destruirse. |
-| `FechaObtencion`| `DATETIME2(3)`| NO | `DEFAULT SYSDATETIME()` | Se renueva en cada guardado, porque el inventario se reemplaza completo. |
+| `FechaObtencion`| `DATETIME2(3)`| NO | `DEFAULT SYSDATETIME()` | Momento en que se consiguió; se conserva entre guardados. |
 
 ### 3.4. `dbo.T_Observaciones`
 Pistas sensoriales decodificadas con Fragmentos para identificar la anomalía activa. Relación **1 a N** con `T_Jugadores`.
@@ -170,7 +203,7 @@ Pistas sensoriales decodificadas con Fragmentos para identificar la anomalía ac
 | `PK_ObservacionId` | `INT` | NO | `IDENTITY(1,1) PRIMARY KEY` | Identificador de la pista decodificada. |
 | `FK_JugadorId` | `INT` | NO | `FOREIGN KEY ON DELETE CASCADE` | Cadete que descubrió la observación. |
 | `TextoPista` | `NVARCHAR(300)`| NO | - | Descripción sensorial para deducir la anomalía. |
-| `FechaRegistro` | `DATETIME2(3)`| NO | `DEFAULT SYSDATETIME()` | Se renueva en cada guardado, porque las pistas se reemplazan. |
+| `FechaRegistro` | `DATETIME2(3)`| NO | `DEFAULT SYSDATETIME()` | Fecha de la pista; se conserva entre guardados. |
 
 ### 3.5. `dbo.T_Preguntas_CSharp`
 Catálogo centralizado del módulo educativo de C# (28 preguntas técnicas).
@@ -192,7 +225,7 @@ Catálogo centralizado del módulo educativo de C# (28 preguntas técnicas).
 | `FechaCreacion` | `DATETIME2(3)` | NO | `DEFAULT SYSDATETIME()` | Fecha de ingreso al banco didáctico. |
 
 ### 3.6. `dbo.T_Historial_Incursiones`
-Tabla preparada para auditar incursiones. **El juego todavía no escribe en ella.** Relación **1 a N** con `T_Jugadores`.
+Una fila por incursión terminada (regreso, colapso o extracción). Alimenta el historial y el Atlas. Relación **1 a N** con `T_Jugadores`.
 
 | Campo | Tipo | Nulo | Restricción / Valor por Defecto | Descripción |
 | :--- | :--- | :---: | :--- | :--- |
@@ -204,32 +237,56 @@ Tabla preparada para auditar incursiones. **El juego todavía no escribe en ella
 | `EstabilidadFinal`| `INT` | NO | `CHECK (0..100)` | Porcentaje de estabilidad registrado al finalizar. |
 | `FragmentosObtenidos`| `INT` | NO | `DEFAULT 0` | Ganancia de fragmentos en la misión. |
 | `FechaFin` | `DATETIME2(3)` | NO | `DEFAULT SYSDATETIME()` | Timestamp de finalización de la expedición. |
+| `IdCliente` | `UNIQUEIDENTIFIER` | NO | `UNIQUE (FK_JugadorId, IdCliente)` | Identificador creado por el juego; evita duplicados al volver a guardar. |
+| `CoordX`, `CoordY` | `INT` | NO | `DEFAULT -1` | Sector del Atlas de una realidad extraída. |
+
+### 3.7. `dbo.T_Version_Esquema`
+Registra la versión aplicada (`Version`, `Descripcion`, `FechaAplicacion`). El juego exige la versión 2.
 
 ---
 
 ## 4. Procedimientos Almacenados y Estrategia Transaccional
 
-La integración implementa 5 procedimientos almacenados para desacoplar el motor SQL de la aplicación WinForms:
+La aplicación **solo ejecuta procedimientos**. Los de partidas filtran por `USER_NAME()`.
 
-1. **`dbo.sp_ListarPerfiles`:** Ejecuta un `LEFT JOIN` entre `T_Jugadores` y `T_Partidas_Activas` para poblar el `DataGridView` inicial de selección de perfil.
-2. **`dbo.sp_GuardarPartidaCabecera`:** Procedimiento atómico con `BEGIN TRANSACTION` y control `TRY...CATCH` que realiza un upsert sobre `T_Jugadores` y `T_Partidas_Activas`, devolviendo el `PK_JugadorId` generado o actualizado.
-3. **`dbo.sp_CargarPartidaPorNombre`:** Ejecuta 3 consultas consecutivas en un único viaje de red (*batch query*) devolviendo el perfil del jugador, su mochila de ítems en `T_Inventarios` y sus pistas en `T_Observaciones`.
-4. **`dbo.sp_EliminarPerfil`:** Ejecuta la purga definitiva del jugador; gracias a las restricciones `ON DELETE CASCADE`, elimina automáticamente los registros hijos en `T_Partidas_Activas`, `T_Inventarios`, `T_Observaciones` y `T_Historial_Incursiones`.
-5. **`dbo.sp_ObtenerPreguntasCSharp`:** Carga las preguntas activas ordenadas por identificador para alimentar dinámicamente el banco didáctico.
+| Procedimiento | Rol | Función |
+| :--- | :--- | :--- |
+| `sp_VersionEsquema` | `nexus_app` | Versión del esquema y permiso de edición |
+| `sp_ListarPerfiles` | `nexus_app` | Perfiles del usuario |
+| `sp_CargarPartidaPorNombre` | `nexus_app` | Cuatro conjuntos: partida, inventario, pistas e historial |
+| `sp_GuardarPartida` | `nexus_app` | Guarda todo en una transacción |
+| `sp_EliminarPerfil` | `nexus_app` | Purga con borrado en cascada |
+| `sp_ObtenerPreguntasCSharp` | `nexus_app` | Preguntas activas |
+| `sp_AdminListarPreguntas` | `nexus_editor` | Catálogo completo |
+| `sp_AdminGuardarPregunta` | `nexus_editor` | Alta o edición |
+| `sp_AdminCambiarEstadoPregunta` | `nexus_editor` | Activar o desactivar |
+
+`sp_GuardarPartida` recibe `@Modo` (0 actualizar, 1 crear, 2 reemplazar) y devuelve `@Resultado`: 0 guardado, 1 hay una versión más reciente, 2 el perfil no existe, 3 ya existe. El inventario, las pistas y el historial llegan como JSON y se convierten en filas con `OPENJSON`; no se almacena JSON en las tablas.
 
 ---
 
 ## 5. Instrucciones de Reproducibilidad desde Clon Limpio
 
-> ⚠️ Los scripts eliminan y vuelven a crear las tablas: se pierden las partidas guardadas en `NexusDB`.
+Los scripts crean lo que falta y **conservan los datos**; se pueden ejecutar varias veces.
 
 ```powershell
-# Opción 1: script de PowerShell (ejecuta 01 a 04)
+# Opción 1: script de PowerShell (01 a 04 y 06)
 powershell -ExecutionPolicy Bypass -File .\database\run_scripts.ps1
 
 # Opción 2: otra instancia de SQL Server
 powershell -ExecutionPolicy Bypass -File .\database\run_scripts.ps1 -ServerInstance "localhost"
 
 # Opción 3: script único con sqlcmd
-sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i .\database\05_full_deployment.sql
+sqlcmd -S ".\SQLEXPRESS" -E -C -b -I -f 65001 -i .\database\05_full_deployment.sql
 ```
+
+| Script | Contenido |
+| :--- | :--- |
+| `01_create_database.sql` | Base y opciones |
+| `02_create_tables.sql` | Tablas y cambios de la versión 2 |
+| `03_stored_procedures.sql` | Procedimientos y registro de la versión |
+| `04_seed_questions.sql` | Inserta las preguntas que falten |
+| `05_full_deployment.sql` | Unión generada con `build_full_script.ps1` |
+| `06_security.sql` | Roles y permisos |
+| `07_create_player.sql` | Cuenta de un jugador |
+| `reset_database.sql` | **Destructivo**, solo desarrollo |

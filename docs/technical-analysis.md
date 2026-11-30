@@ -44,7 +44,7 @@ Este documento evalúa las alternativas analizadas, justifica las decisiones imp
 
 | Alternativa Evaluada | Ventajas | Desventajas | Veredicto |
 | :--- | :--- | :--- | :--- |
-| **`dotnet publish` Self-Contained (`win-x64`, ReadyToRun) + Inno Setup** | Funciona en cualquier PC Windows limpia sin requerir .NET Runtime preinstalado; genera un único instalador profesional (`NEXUS_Setup_v1.0.exe`) con accesos directos, ícono y desinstalador limpio. | Tamaño mayor del ejecutable final al incluir el runtime embebido (~60–90 MB comprimido). | **SELECCIONADA** |
+| **`dotnet publish` Self-Contained (`win-x64`, ReadyToRun) + Inno Setup** | Funciona en cualquier PC Windows limpia sin requerir .NET Runtime preinstalado; genera un único instalador profesional (`NEXUS_Setup_v2.0.0.exe`) con accesos directos, ícono y desinstalador limpio. | Tamaño mayor del ejecutable final al incluir el runtime embebido (~60–90 MB comprimido). | **SELECCIONADA** |
 | **Publicación *Framework-Dependent* en archivo `.zip`** | Peso mínimo (pocos megabytes). | Falla si la PC destino no tiene instalado exactamente `.NET 10 Desktop Runtime`; experiencia menos profesional sin asistente ni desinstalador. | **DESCARTADA** |
 | **ClickOnce / MSIX** | Integración directa con Visual Studio y actualizaciones automáticas. | Exige certificados de firma digital de confianza para evitar bloqueos en equipos limpios fuera de entorno corporativo. | **DESCARTADA** |
 
@@ -73,9 +73,21 @@ Este documento evalúa las alternativas analizadas, justifica las decisiones imp
 
 ## 3. Decisiones Arquitectónicas Recomendadas y Aplicadas
 1. **Separación de Temporizadores y Ciclo de Vida Seguro:** `timerAnimacion` (33 ms) queda restringido al renderizado en `BufferedCanvas`, mientras `timerIris` (1200 ms) gestiona la amenaza y los modales (Combate y Trivia C#) manejan sus propios temporizadores efímeros con liberación obligatoria en `FormClosed`.
-2. **Desacoplamiento del Módulo Didáctico:** La lógica de preguntas reside en `CSharpQuestionBank.cs` con barajado **Fisher-Yates** y puede cargar el catálogo desde `T_Preguntas_CSharp` sin cambiar el modal.
+2. **Desacoplamiento del Módulo Didáctico:** La lógica de preguntas reside en `NEXUS.Core/Questions/CSharpQuestionBank.cs` con barajado **Fisher-Yates** y puede cargar el catálogo desde `T_Preguntas_CSharp` sin cambiar el modal.
 3. **Resiliencia de Recursos Gráficos:** Todos los recursos de `Assets/` se cargan desde `AppContext.BaseDirectory` con captura segura de excepciones y respaldo dibujado en GDI+, evitando caídas si un archivo gráfico se mueve o elimina.
 4. **Automatización de publicación:** `src/scripts/publish.ps1` → `src/installer/NEXUS_Setup.iss` → [clean-install-testing.md](clean-install-testing.md).
+5. **Dominio separado y pruebas:** las reglas y la persistencia viven en `NEXUS.Core`, de modo que se prueban sin abrir ventanas.
+
+---
+
+## 3.1. Decisiones de la versión 2.0
+
+| Necesidad | Alternativa descartada | Elegida | Motivo |
+| :--- | :--- | :--- | :--- |
+| No congelar la ventana al guardar | Guardar de forma síncrona con espera corta | Cola en segundo plano con copia local | No bloquea y no pierde cambios |
+| Separar jugadores | Filtrar por un identificador enviado por el cliente | Dueño según `USER_NAME()` en el servidor | El cliente no puede suplantar a otro |
+| Permisos mínimos | Permisos directos sobre tablas | Solo `EXECUTE` sobre procedimientos | Menor superficie |
+| Pruebas | Marco externo (xUnit, MSTest) | Ejecutor propio | No añade descargas ni paquetes |
 
 ---
 
@@ -107,7 +119,7 @@ Cada propuesta técnica asistida por IA fue sometida a validación práctica ant
 
 ### 5.3. Llamadas a SQL Server y Coherencia Relacional
 - **Hallazgo de IA evaluado:** Usar consultas asíncronas y guardar el inventario como JSON dentro de una columna `NVARCHAR(MAX)`.
-- **Resultado:** El JSON embebido se descartó porque incumple 3FN; se crearon `T_Inventarios` y `T_Observaciones` con claves foráneas (ver [data-model.md](data-model.md)). La versión actual **todavía usa llamadas síncronas** (`ExecuteReader`, `ExecuteNonQuery`) en el hilo de la interfaz; pasar a `async/await` queda pendiente.
+- **Resultado:** El JSON embebido se descartó porque incumple 3FN; se crearon `T_Inventarios` y `T_Observaciones` con claves foráneas (ver [data-model.md](data-model.md)). Desde la versión 2.0 todas las llamadas son **asíncronas** y el guardado ocurre en segundo plano. El inventario viaja como JSON hasta el procedimiento, pero se almacena en filas.
 
 ### 5.4. Verificación del rediseño de interfaz y audio (30/11/2026)
 Comprobaciones automáticas ejecutadas en el equipo de desarrollo (el programa de prueba no forma parte del repositorio):
@@ -115,3 +127,9 @@ Comprobaciones automáticas ejecutadas en el equipo de desarrollo (el programa d
 - Revisión de controles fuera de su panel, solapados o con texto recortado en tamaños entre 1024 × 600 y 1600 × 900.
 - En reposo no se reproduce ningún sonido; la alerta de I.R.I.S. suena una vez al despertar (antes se repetía de forma aleatoria mientras acechaba).
 - Las partidas JSON creadas con la versión anterior se cargan sin cambios.
+
+### 5.5. Verificación de la versión 2.0 (30/11/2026)
+- 38 pruebas automatizadas correctas, incluidas 8 contra SQL Server en una base temporal.
+- Escenarios sobre la interfaz: continuidad de partida, fallos anteriores, caída de la base durante el juego y recorrido de pantallas.
+- Un bloqueo de unos 30 s observado en las pruebas resultó provocado por el programa de prueba (procesaba mensajes sin un bucle principal): con el bucle real de la aplicación no ocurre.
+- Sin probar: scripts de Linux, conexión por red, autenticación de SQL Server e instalación en un equipo limpio.

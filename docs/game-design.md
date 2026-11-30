@@ -17,7 +17,7 @@ El mapa se muestra bajo un velo con un aviso. Acciones disponibles:
 - **Inventario y síntesis:** revisar y descartar objetos, sintetizar una pista (3 Fragmentos) o un objeto (3 Restos).
 - **Recuperar energía:** abre la trivia de C#.
 - **Tienda de proficiencia:** mejora mochila (+1), vida máxima (+20) o energía máxima (+2). Coste: 1, 1, 2, 3 y después 5 puntos.
-- **Estado y manual** y **Atlas de realidades**.
+- **Estado y manual** y **Atlas de realidades**, desde el que se abre el **historial de incursiones**.
 - **Iniciar extracción total:** con 100 % de estabilidad otorga 100 EXP y asigna otra realidad.
 - **Guardar y cambiar perfil.**
 
@@ -78,19 +78,22 @@ Enemigo con 40–60 de vida, 10–15 de daño y 30–80 % de probabilidad de esc
 | Bloquear | 0 E | Recibe la mitad del daño |
 | Escapar | 1 E | Según la probabilidad del enemigo |
 
+El combate no se puede cerrar sin resolverlo; si se cierra el juego, se reanuda al cargar.
+
 La victoria otorga 1 Fragmento. Si la vida llega a 0, se restauran vida y energía y se vuelve al selector de perfiles.
 
 ### 4.3. Anomalías y objetivos
 - Usar un objeto sobre una anomalía cuesta 2 E. Si contrarresta su tipo: **+30 %** de estabilidad; si no, **−15 %**.
 - Objetivo secundario por incursión: **Exterminador** (3 enemigos), **Curioso** (2 eventos) o **Chatarrero** (3 restos). Recompensa: 75 EXP.
 - Cada 100 EXP suben un nivel y otorgan un punto de proficiencia.
+- Cada incursión termina como **Evacuada** (regreso) o **Colapso** (sin energía, derrota o I.R.I.S.). Extraer una realidad se anota como **Extraída** y ocupa un sector fijo del Atlas.
 
 ### 4.4. I.R.I.S.
 | Estabilidad | Estado | Aviso |
 | :--- | :--- | :--- |
 | Más de 50 % | Dormida | — |
 | 21–50 % | Acechando | Borde naranja, mensajes en el registro y **un solo sonido al despertar** |
-| 20 % o menos | Invasión crítica | Ventana obligatoria: purgar toda la energía (+15 %) o desconexión |
+| 20 % o menos | Invasión crítica | Ventana obligatoria, cuando no hay otra abierta: purgar toda la energía (+15 %) o desconexión |
 
 ---
 
@@ -102,7 +105,8 @@ La victoria otorga 1 Fragmento. Si la vida llega a 0, se restauran vida y energ�
 | Perfiles | Tabla, registro, acciones, persistencia y audio | [ver](evidence/screenshots/02-profiles.png) |
 | Campamento | HUD, mapa congelado y panel táctico | [ver](evidence/screenshots/03-camp.png) |
 | Exploración | Mapa activo, leyenda y telemetría | [ver](evidence/screenshots/04-exploration.png) |
-| Modales | Combate, trivia, inventario, tienda, Atlas, manual y avisos | [ver todas](evidence/ui-wireframes.md) |
+| Modales | Combate, trivia, inventario, tienda, Atlas, historial, manual y avisos | [ver todas](evidence/ui-wireframes.md) |
+| Preguntas | Administración del catálogo (modo SQL, rol de editor) | [ver](evidence/screenshots/19-question-editor.png) |
 
 ---
 
@@ -110,4 +114,5 @@ La victoria otorga 1 Fragmento. Si la vida llega a 0, se restauran vida y energ�
 - **Estética:** paleta táctica oscura, tipografía `Consolas` y colores con significado (verde = jugador o éxito, cian = sistema, magenta = anomalías, dorado = pistas y alertas, rojo = peligro).
 - **Pantalla:** inicia a pantalla completa sin bordes. Restaurada se puede mover y redimensionar (mínimo 1024 × 600); la interfaz y los modales se reescalan.
 - **Sonido:** cada acción relevante tiene un efecto; se puede silenciar o ajustar el volumen. En reposo el juego no emite sonidos repetitivos.
-- **Prevención de errores:** botones bloqueados según el modo, confirmación al purgar o descartar, y las decisiones obligatorias no se pueden cerrar.
+- **Prevención de errores:** botones bloqueados según el modo, confirmación al purgar, descartar o reemplazar un perfil, nombres de hasta 50 caracteres y decisiones obligatorias que no se pueden cerrar.
+- **Continuidad:** la partida se reanuda con el mismo mapa, posición y objetivo.

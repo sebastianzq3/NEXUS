@@ -1,6 +1,6 @@
 # Interfaces de NEXUS: esquemas y capturas
 
-Esquemas de la distribución actual y capturas tomadas del juego con datos de prueba (30/11/2026). Las capturas a pantalla completa son de 1600 × 900; las de ventana restaurada, de 1024 × 600.
+Esquemas de la distribución actual y capturas tomadas del juego con datos de prueba (30/11/2026, versión 2.0). Las capturas a pantalla completa son de 1600 × 900; las de ventana restaurada, de 1024 × 600.
 
 ---
 
@@ -22,7 +22,7 @@ Esquemas de la distribución actual y capturas tomadas del juego con datos de pr
 |   +--------------------------------------------------------------------+     |
 |   [ Registrar: nombre, edad, botón ]        [ Cargar perfil ]              |
 |                                             [ Purgar registro ]            |
-|   [ Persistencia: JSON / SQL | Probar | Configurar | Migrar ]              |
+|   [ Persistencia: JSON / SQL | Probar | Configurar | Migrar | Preguntas ]  |
 |                           Créditos                                         |
 +----------------------------------------------------------------------------+
 ```
@@ -95,6 +95,17 @@ Todas son ventanas sin bordes con barra de título propia. Combate, trivia y las
 
 ### Alerta de I.R.I.S.
 ![Alerta](screenshots/14-iris-alert.png)
+
+---
+
+### Historial de incursiones
+![Historial](screenshots/17-history.png)
+
+### Modo SQL Server
+![Modo SQL](screenshots/18-sql-mode.png)
+
+### Administración de preguntas
+![Preguntas](screenshots/19-question-editor.png)
 
 ---
 

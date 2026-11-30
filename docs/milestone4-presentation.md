@@ -1,4 +1,6 @@
 # NEXUS — HITO 4: OPERACIÓN MEMORIA
+> **Documento histórico:** describe la versión 1.1 presentada en el Hito 4. Para la versión actual consulta [current-architecture.md](current-architecture.md) y [data-model.md](data-model.md).
+
 ## Documentación y Socialización Técnica: Integración de Microsoft SQL Server
 **Autor:** Sebastián Zubieta Quiroga  
 **Carrera:** Ingeniería de Sistemas — UNIFRANZ Cochabamba  
