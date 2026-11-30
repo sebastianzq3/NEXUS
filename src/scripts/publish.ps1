@@ -1,7 +1,7 @@
 $ErrorActionPreference = "Stop"
 
 $RootDir    = Split-Path -Parent $PSScriptRoot
-$CsprojPath = Join-Path $RootDir "Interfaz\Interfaz.csproj"
+$CsprojPath = Join-Path $RootDir "NEXUS.UI\NEXUS.UI.csproj"
 $OutputDir  = Join-Path $RootDir "publish\win-x64"
 
 Write-Host "==============================================" -ForegroundColor Cyan
@@ -35,7 +35,7 @@ $AssetsDir  = Join-Path $OutputDir "Assets"
 $Requeridos = @("nexus_icon.ico", "nexus_icon.png", "nexus_logo.png")
 
 if (-not (Test-Path $ExePath)) {
-    throw "No se genero NEXUS.exe en $OutputDir. Verifica <AssemblyName>NEXUS</AssemblyName> en Interfaz.csproj."
+    throw "No se genero NEXUS.exe en $OutputDir. Verifica <AssemblyName>NEXUS</AssemblyName> en NEXUS.UI.csproj."
 }
 
 if (-not (Test-Path $AssetsDir)) {
