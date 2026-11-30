@@ -42,6 +42,28 @@ namespace Nexus.UI.Rendering
             return f;
         }
 
+        /// <summary>Fuente escalada, redondeada a cuartos de punto para reutilizarla.</summary>
+        public static Font Escalada(float tamanoBase, float escala, FontStyle estilo = FontStyle.Regular)
+            => Fuente((float)Math.Round(tamanoBase * escala * 4f) / 4f, estilo);
+
+        /// <summary>
+        /// Devuelve la fuente indicada, o una menor si el texto no cabe en el área (mínimo 7 pt).
+        /// </summary>
+        public static Font FuenteAjustada(IDeviceContext g, string texto, Font deseada, Size area)
+        {
+            float tamano = deseada.Size;
+            Font fuente = deseada;
+            while (tamano > 7f)
+            {
+                Size m = System.Windows.Forms.TextRenderer.MeasureText(g, texto, fuente, new Size(area.Width, int.MaxValue),
+                    System.Windows.Forms.TextFormatFlags.WordBreak | System.Windows.Forms.TextFormatFlags.NoPrefix);
+                if (m.Width <= area.Width && m.Height <= area.Height) break;
+                tamano -= 0.5f;
+                fuente = Fuente(tamano, deseada.Style);
+            }
+            return fuente;
+        }
+
         /// <summary>Color de acento de cada anomalía (el mismo de los cuadrantes del Atlas).</summary>
         public static Color ColorAnomalia(Anomalia anomalia) => anomalia switch
         {

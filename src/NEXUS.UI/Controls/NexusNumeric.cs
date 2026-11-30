@@ -96,8 +96,7 @@ namespace Nexus.UI.Controls
                 Font = NexusTheme.Fuente(10f, FontStyle.Bold),
                 ColorBase = Color.FromArgb(0, 120, 160),
                 Enfocable = false,
-                TabStop = false,
-                Padding = new Padding(-5, 0, -3, 0)
+                TabStop = false
             };
             b.Click += (s, e) => Fijar(Value + incremento);
             b.MouseDown += (s, e) =>
@@ -118,7 +117,17 @@ namespace Nexus.UI.Controls
             if (caja == null) return;
             btnMenos.Bounds = new Rectangle(0, 0, AnchoBoton, Height);
             btnMas.Bounds = new Rectangle(Width - AnchoBoton, 0, AnchoBoton, Height);
+            Invalidate();
             caja.SetBounds(AnchoBoton + 4, Math.Max(0, (Height - caja.PreferredHeight) / 2), Math.Max(10, Width - AnchoBoton * 2 - 8), caja.PreferredHeight);
+        }
+
+        protected override void OnFontChanged(EventArgs e)
+        {
+            base.OnFontChanged(e);
+            if (caja == null) return;
+            caja.Font = Font;
+            btnMenos.Font = btnMas.Font = NexusTheme.Fuente(Font.Size, FontStyle.Bold);
+            PerformLayout();
         }
 
         protected override void OnBackColorChanged(EventArgs e)

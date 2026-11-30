@@ -36,6 +36,9 @@ namespace Nexus.UI.Rendering
 
         private readonly Dictionary<int, SolidBrush> pinceles = new Dictionary<int, SolidBrush>();
         private readonly Dictionary<(int, int), Pen> lapices = new Dictionary<(int, int), Pen>();
+        private float escala = 1f; // 1 = casilla de unos 20 px
+
+        private void AjustarEscala(float radio) => escala = Math.Clamp(radio / 10f, 0.8f, 2.4f);
 
         public static bool EsMuro(char c) => c == '█' || c == '▓' || c == '▒' || c == '░';
 
@@ -80,6 +83,9 @@ namespace Nexus.UI.Rendering
             foreach (TRecurso r in cache.Values) r.Dispose();
             cache.Clear();
         }
+
+        /// <summary>Lápiz de las figuras: su grosor acompaña al tamaño de la casilla.</summary>
+        private Pen Trazo(Color color, float ancho = 1f) => Lapiz(color, ancho * escala);
 
         public void Dispose()
         {
@@ -129,7 +135,7 @@ namespace Nexus.UI.Rendering
         private void Rellenar(Graphics g, PointF[] p, Color relleno, Color contorno, float ancho = 1.4f)
         {
             g.FillPolygon(Pincel(relleno), p);
-            g.DrawPolygon(Lapiz(contorno, ancho), p);
+            g.DrawPolygon(Trazo(contorno, ancho), p);
         }
 
         private void Halo(Graphics g, float cx, float cy, float radio, Color color, int alfa)
@@ -152,10 +158,11 @@ namespace Nexus.UI.Rendering
             float cx = celda.X + celda.Width / 2f;
             float cy = celda.Y + celda.Height / 2f;
             float r = Math.Min(celda.Width, celda.Height) / 2f;
+            AjustarEscala(r);
 
             switch (codigo)
             {
-                case '·': g.FillRectangle(Pincel(Color.FromArgb(45, 55, 70)), cx - 1, cy - 1, 2, 2); break;
+                case '·': g.FillRectangle(Pincel(Color.FromArgb(45, 55, 70)), cx - escala, cy - escala, 2 * escala, 2 * escala); break;
                 case 'Ж': DibujarEnemigo(g, cx, cy, r, ctx); break;
                 case '಄': DibujarAnomalia(g, cx, cy, r, ctx); break;
                 case 'Φ': DibujarNucleo(g, cx, cy, r, ctx.Fase); break;
@@ -181,14 +188,15 @@ namespace Nexus.UI.Rendering
             if (codigo == '█' || codigo == '▓')
             {
                 g.FillPolygon(Pincel(luz), new[] { new PointF(c.Left, c.Top), new PointF(c.Right, c.Top), new PointF(c.Left, c.Bottom) });
-                g.FillRectangle(Pincel(Color.FromArgb(tono, tono + 4, tono + 12)), c.X + 3, c.Y + 3, c.Width - 6, c.Height - 6);
+                float bisel = Math.Min(c.Width, c.Height) * 0.14f;
+                g.FillRectangle(Pincel(Color.FromArgb(tono, tono + 4, tono + 12)), c.X + bisel, c.Y + bisel, c.Width - bisel * 2, c.Height - bisel * 2);
                 if (codigo == '█')
-                    g.DrawLine(Lapiz(sombra), c.Left + 4, c.Bottom - 5, c.Right - 5, c.Top + 4);
+                    g.DrawLine(Trazo(sombra), c.Left + bisel + 1, c.Bottom - bisel - 2, c.Right - bisel - 2, c.Top + bisel + 1);
             }
             else
             {
                 float cx = c.X + c.Width / 2f, cy = c.Y + c.Height / 2f;
-                float r = codigo == '▒' ? 5f : 3f;
+                float r = Math.Min(c.Width, c.Height) * (codigo == '▒' ? 0.24f : 0.14f);
                 g.FillPolygon(Pincel(luz), Regular(cx, cy, r, 4, -90));
             }
         }
@@ -214,7 +222,7 @@ namespace Nexus.UI.Rendering
                 float angulo = ctx.Fase * 57.2958f;
                 float a = r * 1.25f;
                 for (int i = 0; i < 4; i++)
-                    g.DrawArc(Lapiz(Color.FromArgb(120 + (int)(pulso * 130), NexusTheme.Rojo), 1.6f), cx - a, cy - a, a * 2, a * 2, angulo + i * 90, 35);
+                    g.DrawArc(Trazo(Color.FromArgb(120 + (int)(pulso * 130), NexusTheme.Rojo), 1.6f), cx - a, cy - a, a * 2, a * 2, angulo + i * 90, 35);
             }
         }
 
@@ -231,7 +239,7 @@ namespace Nexus.UI.Rendering
             // Anillos fracturados que giran en sentidos opuestos.
             float a = r * 1.02f;
             for (int i = 0; i < 3; i++)
-                g.DrawArc(Lapiz(acento, 1.6f), cx - a, cy - a, a * 2, a * 2, angulo + i * 120, 70);
+                g.DrawArc(Trazo(acento, 1.6f), cx - a, cy - a, a * 2, a * 2, angulo + i * 120, 70);
 
             // Hexágono distorsionado.
             PointF[] hex = new PointF[6];
@@ -248,7 +256,7 @@ namespace Nexus.UI.Rendering
         /// <summary>Marca interior que distingue el tipo sin depender solo del color.</summary>
         private void DibujarMarcaAnomalia(Graphics g, float cx, float cy, float r, Anomalia? tipo)
         {
-            Pen blanco = Lapiz(Color.White, 1.4f);
+            Pen blanco = Trazo(Color.White, 1.4f);
             float s = r * 0.30f;
 
             switch (tipo)
@@ -262,10 +270,10 @@ namespace Nexus.UI.Rendering
                     break;
                 case Anomalia.Mente: // Ojo
                     g.DrawEllipse(blanco, cx - s * 1.2f, cy - s * 0.7f, s * 2.4f, s * 1.4f);
-                    g.FillEllipse(Pincel(Color.White), cx - 1.3f, cy - 1.3f, 2.6f, 2.6f);
+                    g.FillEllipse(Pincel(Color.White), cx - 1.3f * escala, cy - 1.3f * escala, 2.6f * escala, 2.6f * escala);
                     break;
                 case Anomalia.Silencio: // Barra de silencio
-                    g.DrawLine(Lapiz(Color.White, 2.4f), cx - s, cy, cx + s, cy);
+                    g.DrawLine(Trazo(Color.White, 2.4f), cx - s, cy, cx + s, cy);
                     break;
                 default: // Sin identificar: fractura
                     g.DrawLines(blanco, new[]
@@ -300,15 +308,15 @@ namespace Nexus.UI.Rendering
                 p[i * 4 + 3] = Polar(cx, cy, r * 0.60f, a + 16);
             }
             Rellenar(g, p, Color.FromArgb(150, 85, 15), NexusTheme.Naranja, 1.2f);
-            g.DrawArc(Lapiz(Color.FromArgb(255, 220, 150), 1.4f), cx - r * 0.46f, cy - r * 0.46f, r * 0.92f, r * 0.92f, 170, 130);
+            g.DrawArc(Trazo(Color.FromArgb(255, 220, 150), 1.4f), cx - r * 0.46f, cy - r * 0.46f, r * 0.92f, r * 0.92f, 170, 130);
             g.FillEllipse(Pincel(NexusTheme.Fondo), cx - r * 0.24f, cy - r * 0.24f, r * 0.48f, r * 0.48f);
-            g.DrawEllipse(Lapiz(NexusTheme.Naranja), cx - r * 0.24f, cy - r * 0.24f, r * 0.48f, r * 0.48f);
+            g.DrawEllipse(Trazo(NexusTheme.Naranja), cx - r * 0.24f, cy - r * 0.24f, r * 0.48f, r * 0.48f);
 
             // Remaches.
             for (int i = 0; i < 4; i++)
             {
                 PointF q = Polar(cx, cy, r * 0.43f, 45 + i * 90);
-                g.FillEllipse(Pincel(Color.FromArgb(255, 220, 150)), q.X - 1, q.Y - 1, 2, 2);
+                g.FillEllipse(Pincel(Color.FromArgb(255, 220, 150)), q.X - escala, q.Y - escala, 2 * escala, 2 * escala);
             }
         }
 
@@ -339,13 +347,13 @@ namespace Nexus.UI.Rendering
             g.FillPolygon(Pincel(NexusTheme.Fondo), Forma(cx, cy, r, 0, 0f, .15f, .34f, .78f, -.34f, .78f));
 
             // Baliza.
-            g.DrawLine(Lapiz(NexusTheme.Oro, 1.4f), cx, cy - r * 0.35f, cx, cy - r * 0.75f);
+            g.DrawLine(Trazo(NexusTheme.Oro, 1.4f), cx, cy - r * 0.35f, cx, cy - r * 0.75f);
             float punto = r * (0.16f + (ctx.RetornoActivo ? 0.08f * pulso : 0f));
             g.FillEllipse(Pincel(Color.FromArgb(255, 245, 190)), cx - punto, cy - r * 0.80f - punto, punto * 2, punto * 2);
             if (ctx.RetornoActivo)
             {
                 float a = r * 0.55f;
-                Pen onda = Lapiz(Color.FromArgb(90 + (int)(pulso * 150), NexusTheme.Oro), 1.2f);
+                Pen onda = Trazo(Color.FromArgb(90 + (int)(pulso * 150), NexusTheme.Oro), 1.2f);
                 g.DrawArc(onda, cx - a, cy - r * 0.80f - a, a * 2, a * 2, -35, 70);
                 g.DrawArc(onda, cx - a, cy - r * 0.80f - a, a * 2, a * 2, 145, 70);
             }
@@ -370,10 +378,10 @@ namespace Nexus.UI.Rendering
 
             // Signo de interrogación trazado.
             float s = r * 0.25f;
-            Pen trazo = Lapiz(Color.White, 1.8f);
+            Pen trazo = Trazo(Color.White, 1.8f);
             g.DrawArc(trazo, cx - s, cy - s * 1.9f, s * 2, s * 1.8f, 180, 260);
             g.DrawLine(trazo, cx + s * 0.05f, cy - s * 0.15f, cx, cy + s * 0.55f);
-            g.FillEllipse(Pincel(Color.White), cx - 1.4f, cy + s * 1.15f, 2.8f, 2.8f);
+            g.FillEllipse(Pincel(Color.White), cx - 1.4f * escala, cy + s * 1.15f, 2.8f * escala, 2.8f * escala);
         }
 
         // =====================================================================
@@ -386,6 +394,7 @@ namespace Nexus.UI.Rendering
             float cy = celda.Y + celda.Height / 2f;
             float r = Math.Min(celda.Width, celda.Height) / 2f;
             float pulso = Onda(fase);
+            AjustarEscala(r);
 
             Color principal = enExpedicion ? NexusTheme.Verde : NexusTheme.Cian;
             Color cuerpo = enExpedicion ? Color.FromArgb(0, 120, 74) : Color.FromArgb(0, 84, 120);
@@ -409,7 +418,8 @@ namespace Nexus.UI.Rendering
             float cy = celda.Y + celda.Height / 2f;
             float r = Math.Min(celda.Width, celda.Height) * (0.95f + 0.12f * Onda(fase, 2f));
             float angulo = fase * 57.2958f * 0.5f;
-            Pen marco = Lapiz(NexusTheme.Verde, 2f);
+            AjustarEscala(Math.Min(celda.Width, celda.Height) / 2f);
+            Pen marco = Trazo(NexusTheme.Verde, 2f);
 
             for (int i = 0; i < 4; i++)
             {
@@ -429,6 +439,7 @@ namespace Nexus.UI.Rendering
             float cx = celda.X + celda.Width / 2f;
             float cy = celda.Y + celda.Height / 2f;
             float r = Math.Min(celda.Width, celda.Height) / 2f;
+            AjustarEscala(r);
 
             g.FillRectangle(Pincel(Color.FromArgb(24, cuadrante)), celda.X + 1, celda.Y + 1, celda.Width - 2, celda.Height - 2);
 

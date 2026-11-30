@@ -18,7 +18,10 @@ namespace Nexus.UI.Controls
         Reproducir,
         Cruz,
         Altavoz,
-        AltavozMudo
+        AltavozMudo,
+        Minimizar,
+        Maximizar,
+        Restaurar
     }
 
     /// <summary>Resultado fijo que se muestra aunque el botón esté deshabilitado (trivia).</summary>
@@ -311,9 +314,12 @@ namespace Nexus.UI.Controls
         private void PintarContenido(Graphics g, Color colorTexto)
         {
             int desplazamiento = pulsado ? 1 : 0;
-            Rectangle area = Rectangle.FromLTRB(
-                10 + Padding.Left, 2 + Padding.Top,
-                Width - 6 - Padding.Right, Height - 2 - Padding.Bottom);
+            // Los botones estrechos (−/+) aprovechan todo su ancho: no llevan barra lateral.
+            Rectangle area = Width < 46
+                ? new Rectangle(1, 1, Width - 2, Height - 2)
+                : Rectangle.FromLTRB(
+                    10 + Padding.Left, 2 + Padding.Top,
+                    Width - 6 - Padding.Right, Height - 2 - Padding.Bottom);
             area.Offset(desplazamiento, desplazamiento);
 
             const int anchoIcono = 20;
@@ -411,6 +417,23 @@ namespace Nexus.UI.Controls
                 case IconoBoton.Cruz:
                     g.DrawLine(trazo, x + w * .18f, y + h * .18f, x + w * .82f, y + h * .82f);
                     g.DrawLine(trazo, x + w * .82f, y + h * .18f, x + w * .18f, y + h * .82f);
+                    break;
+
+                case IconoBoton.Minimizar:
+                    g.DrawLine(trazo, x + w * .16f, y + h * .74f, x + w * .84f, y + h * .74f);
+                    break;
+
+                case IconoBoton.Maximizar:
+                    g.DrawRectangle(trazo, x + w * .18f, y + h * .18f, w * .64f, h * .64f);
+                    break;
+
+                case IconoBoton.Restaurar:
+                    g.DrawRectangle(trazo, x + w * .14f, y + h * .34f, w * .52f, h * .52f);
+                    g.DrawLines(trazo, new[]
+                    {
+                        new PointF(x + w * .34f, y + h * .34f), new PointF(x + w * .34f, y + h * .14f), new PointF(x + w * .86f, y + h * .14f),
+                        new PointF(x + w * .86f, y + h * .66f), new PointF(x + w * .66f, y + h * .66f)
+                    });
                     break;
 
                 case IconoBoton.Altavoz:

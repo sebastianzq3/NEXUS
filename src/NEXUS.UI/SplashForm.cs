@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
@@ -11,8 +12,11 @@ namespace Nexus.UI
     {
         private readonly System.Windows.Forms.Timer timerAnim;
         private Image logoImg;
-        private int tickActual = 0;
-        private const int TotalTicks = 78; // ~2.5 segundos a 30 FPS (33 ms)
+        private const int DuracionMs = 2500;
+        private readonly Stopwatch reloj = new Stopwatch();
+        private Bitmap fondo; // Cuadrícula y logo ya escalados: se pintan una sola vez
+        private const int AnchoDiseno = 700; // Lienzo virtual que se escala a la pantalla
+        private const int AltoDiseno = 410;
         private float fase = 0f;
         private float scanY = 0f;
 
@@ -27,7 +31,8 @@ namespace Nexus.UI
         {
             this.FormBorderStyle = FormBorderStyle.None;
             this.StartPosition = FormStartPosition.CenterScreen;
-            this.Size = new Size(700, 410);
+            this.Size = new Size(AnchoDiseno, AltoDiseno);
+            this.WindowState = FormWindowState.Maximized; // Pantalla completa
             this.BackColor = Color.FromArgb(10, 12, 18);
             this.DoubleBuffered = true;
             this.Opacity = 0.0;
@@ -70,9 +75,10 @@ namespace Nexus.UI
 
         private void TimerAnim_Tick(object sender, EventArgs e)
         {
-            tickActual++;
+            // La duración depende del tiempo real, no de cuántos fotogramas alcance a pintar el equipo.
+            if (!reloj.IsRunning) reloj.Start();
             fase += 0.16f;
-            scanY = (scanY + 6f) % this.ClientSize.Height;
+            scanY = (scanY + 6f) % AltoDiseno;
 
             // Fade-in suave (0.0 -> 1.0)
             if (this.Opacity < 1.0)
@@ -82,7 +88,7 @@ namespace Nexus.UI
 
             this.Invalidate();
 
-            if (tickActual >= TotalTicks)
+            if (reloj.ElapsedMilliseconds >= DuracionMs)
             {
                 CerrarSplash();
             }
@@ -94,25 +100,63 @@ namespace Nexus.UI
             this.Close();
         }
 
+        /// <summary>Escala y desplazamiento que centran el lienzo virtual en la pantalla.</summary>
+        private void AplicarLienzo(Graphics g)
+        {
+            float escala = Math.Min((float)ClientSize.Width / AnchoDiseno, (float)ClientSize.Height / AltoDiseno) * 0.82f;
+            g.TranslateTransform((ClientSize.Width - AnchoDiseno * escala) / 2f, (ClientSize.Height - AltoDiseno * escala) / 2f);
+            g.ScaleTransform(escala, escala);
+        }
+
+        private static Rectangle AreaLogo => new Rectangle(95, 30, AnchoDiseno - 190, 225);
+
+        private Bitmap CrearFondo()
+        {
+            Bitmap imagen = new Bitmap(Math.Max(1, ClientSize.Width), Math.Max(1, ClientSize.Height),
+                System.Drawing.Imaging.PixelFormat.Format32bppPArgb);
+            using Graphics g = Graphics.FromImage(imagen);
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+
+            // Fondo con sutil cuadrícula táctica (cubre toda la pantalla)
+            g.Clear(Color.FromArgb(10, 12, 18));
+            using (Pen gridPen = new Pen(Color.FromArgb(18, 0, 220, 255), 1f))
+            {
+                for (int x = 0; x < imagen.Width; x += 35) g.DrawLine(gridPen, x, 0, x, imagen.Height);
+                for (int y = 0; y < imagen.Height; y += 35) g.DrawLine(gridPen, 0, y, imagen.Width, y);
+            }
+
+            AplicarLienzo(g);
+            if (logoImg != null)
+            {
+                g.DrawImage(logoImg, AreaLogo);
+            }
+            else
+            {
+                // Fallback dibujado en GDI+ si no se encuentra la imagen
+                using Font fFallback = new Font("Consolas", 42f, FontStyle.Bold);
+                using StringFormat sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                g.DrawString("N E X U S", fFallback, Brushes.Cyan, AreaLogo, sfCenter);
+            }
+            return imagen;
+        }
+
         protected override void OnPaint(PaintEventArgs e)
         {
             base.OnPaint(e);
             Graphics g = e.Graphics;
-            g.SmoothingMode = SmoothingMode.AntiAlias;
-            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
 
-            int w = this.ClientSize.Width;
-            int h = this.ClientSize.Height;
-
-            // Fondo con sutil cuadrícula táctica
-            using (SolidBrush bg = new SolidBrush(Color.FromArgb(10, 12, 18)))
-                g.FillRectangle(bg, 0, 0, w, h);
-
-            using (Pen gridPen = new Pen(Color.FromArgb(18, 0, 220, 255), 1f))
+            if (fondo == null || fondo.Size != ClientSize)
             {
-                for (int x = 0; x < w; x += 35) g.DrawLine(gridPen, x, 0, x, h);
-                for (int y = 0; y < h; y += 35) g.DrawLine(gridPen, 0, y, w, y);
+                fondo?.Dispose();
+                fondo = CrearFondo();
             }
+            g.DrawImageUnscaled(fondo, 0, 0);
+
+            // La composición central se dibuja en el lienzo virtual y se escala
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            AplicarLienzo(g);
+            const int w = AnchoDiseno;
+            const int h = AltoDiseno;
 
             // Pulso neón en el borde exterior
             int alphaPulso = 140 + (int)(Math.Sin(fase) * 95);
@@ -122,22 +166,9 @@ namespace Nexus.UI
             using (Pen pInner = new Pen(Color.FromArgb(80, 213, 0, 249), 1f))
                 g.DrawRectangle(pInner, 8, 8, w - 17, h - 17);
 
-            // Área del logo con borde neón pulsante
-            Rectangle logoRect = new Rectangle(95, 30, w - 190, 225);
-            if (logoImg != null)
-            {
-                g.DrawImage(logoImg, logoRect);
-            }
-            else
-            {
-                // Fallback dibujado en GDI+ si no se encuentra la imagen
-                using Font fFallback = new Font("Consolas", 42f, FontStyle.Bold);
-                using StringFormat sfCenter = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                g.DrawString("N E X U S", fFallback, Brushes.Cyan, logoRect, sfCenter);
-            }
-
+            // Borde neón pulsante alrededor del logo
             using (Pen pLogoGlow = new Pen(Color.FromArgb(alphaPulso, 0, 229, 255), 1.5f))
-                g.DrawRectangle(pLogoGlow, logoRect);
+                g.DrawRectangle(pLogoGlow, AreaLogo);
 
             // Línea scanline holográfica
             using (LinearGradientBrush scanBrush = new LinearGradientBrush(
@@ -152,7 +183,7 @@ namespace Nexus.UI
                 g.DrawLine(scanLine, 4, scanY, w - 4, scanY);
 
             // Barra de carga cuántica
-            float progreso = Math.Min(1f, (float)tickActual / TotalTicks);
+            float progreso = Math.Min(1f, (float)reloj.ElapsedMilliseconds / DuracionMs);
             int idxMsg = Math.Min(mensajes.Length - 1, (int)(progreso * mensajes.Length));
             string mensajeActual = mensajes[idxMsg];
 
@@ -196,6 +227,7 @@ namespace Nexus.UI
             timerAnim.Stop();
             timerAnim.Dispose();
             logoImg?.Dispose();
+            fondo?.Dispose();
             base.OnFormClosed(e);
         }
     }

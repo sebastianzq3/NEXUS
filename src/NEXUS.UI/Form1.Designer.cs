@@ -2,6 +2,7 @@
 using System.Drawing;
 using System.Windows.Forms;
 using Nexus.UI.Controls;
+using Nexus.UI.Rendering;
 
 // no se encontraron entradas inválidas
 
@@ -29,7 +30,7 @@ namespace Nexus.UI
         private GroupBox grpPersistencia;
         private NexusRadio rbPersistenciaJson;
         private NexusRadio rbPersistenciaSql;
-        private Label lblEstadoSql;
+        private NexusLabel lblEstadoSql;
         private Label lblDetalleMotor;
         private NexusButton btnProbarSql;
         private NexusButton btnConfigSql;
@@ -37,17 +38,17 @@ namespace Nexus.UI
 
         // Controles de Pantalla 2: HUD Superior
         private Panel pnlHud;
-        private Label lblExploradorInfo;
-        private Label lblRealidadInfo;
-        private Label lblObjetivoInfo;
-        private Label lblIrisEstado;
-        private ProgressBar pbVida;
-        private ProgressBar pbEnergia;
-        private ProgressBar pbEstabilidad;
-        private Label lblVidaVal;
-        private Label lblEnergiaVal;
-        private Label lblEstabilidadVal;
-        private Label lblRecursosVal;
+        private NexusLabel lblExploradorInfo;
+        private NexusLabel lblRealidadInfo;
+        private NexusLabel lblObjetivoInfo;
+        private NexusLabel lblIrisEstado;
+        private NexusBar pbVida;
+        private NexusBar pbEnergia;
+        private NexusBar pbEstabilidad;
+        private NexusLabel lblVidaVal;
+        private NexusLabel lblEnergiaVal;
+        private NexusLabel lblEstabilidadVal;
+        private NexusLabel lblRecursosVal;
 
         // Lienzo Central del Mapa 40x20 (GDI+ DoubleBuffered)
         private BufferedCanvas canvasMapa;
@@ -66,6 +67,17 @@ namespace Nexus.UI
         private NexusButton btnDesconectar;
         private RichTextBox rtbLog;
 
+        // Contenedores y rótulos que reposiciona Form1.Layout.cs
+        private GroupBox grpNuevo;
+        private Label lblNombre;
+        private Label lblEdad;
+        private NexusLabel lblVidaTitulo;
+        private NexusLabel lblEnergiaTitulo;
+        private NexusLabel lblEstabilidadTitulo;
+        private Label lblMenuComandos;
+        private NexusLabel lblRegistroTitulo;
+        private AudioControl audioJuego;
+
         // Timers
         private System.Windows.Forms.Timer timerIris;
 
@@ -78,14 +90,15 @@ namespace Nexus.UI
             base.Dispose(disposing);
         }
 
+        // Las posiciones definitivas las calcula Form1.Layout.cs según el tamaño de la ventana.
         private void InitializeComponent()
         {
             this.components = new System.ComponentModel.Container();
             this.KeyPreview = true;
             this.Text = "NEXUS TRAINING SYSTEM - Simulador Multiversal";
-            this.ClientSize = new Size(1220, 676);
-            this.MinimumSize = this.SizeFromClientSize(new Size(1220, 676));
-            this.StartPosition = FormStartPosition.CenterScreen;
+            this.FormBorderStyle = FormBorderStyle.None;
+            this.MinimumSize = new Size(1024, 600);
+            this.DoubleBuffered = true;
             this.BackColor = Color.FromArgb(14, 16, 22);
             this.ForeColor = Color.FromArgb(220, 230, 240);
             this.Font = new Font("Consolas", 10F, FontStyle.Regular);
@@ -93,7 +106,7 @@ namespace Nexus.UI
             // =========================================================
             // 1. PANEL GESTOR DE PERFILES (PANTALLA INICIAL)
             // =========================================================
-            this.pnlPerfiles = new Panel
+            this.pnlPerfiles = new BufferedCanvas
             {
                 Dock = DockStyle.Fill,
                 BackColor = Color.FromArgb(14, 16, 22)
@@ -144,14 +157,14 @@ namespace Nexus.UI
             this.dgvPerfiles.DefaultCellStyle.SelectionForeColor = Color.White;
 
             // Grupo de creación de nuevo explorador
-            GroupBox grpNuevo = new GroupBox
+            this.grpNuevo = new GroupBox
             {
                 Text = " [ REGISTRAR NUEVO EXPLORADOR ] ",
                 ForeColor = Color.Cyan,
                 Bounds = new Rectangle(160, 388, 540, 95)
             };
 
-            Label lblNom = new Label { Text = "Designación (Nombre):", Bounds = new Rectangle(18, 26, 184, 22), ForeColor = Color.White };
+            this.lblNombre = new Label { Text = "Designación (Nombre):", Bounds = new Rectangle(18, 26, 184, 22), ForeColor = Color.White };
             this.txtNuevoNombre = new TextBox
             {
                 Bounds = new Rectangle(204, 23, 174, 26),
@@ -160,7 +173,7 @@ namespace Nexus.UI
                 BorderStyle = BorderStyle.FixedSingle
             };
 
-            Label lblEd = new Label { Text = "Edad (Mín. 18):", Bounds = new Rectangle(18, 58, 175, 22), ForeColor = Color.White };
+            this.lblEdad = new Label { Text = "Edad (Mín. 18):", Bounds = new Rectangle(18, 58, 175, 22), ForeColor = Color.White };
             this.numNuevaEdad = new NexusNumeric
             {
                 Bounds = new Rectangle(204, 55, 120, 28),
@@ -172,7 +185,7 @@ namespace Nexus.UI
             };
 
             this.btnCrearPerfil = CrearBotonEstilizado("REGISTRAR Y ENTRAR", new Rectangle(388, 22, 138, 60), Color.FromArgb(0, 180, 100));
-            grpNuevo.Controls.AddRange(new Control[] { lblNom, this.txtNuevoNombre, lblEd, this.numNuevaEdad, this.btnCrearPerfil });
+            this.grpNuevo.Controls.AddRange(new Control[] { this.lblNombre, this.txtNuevoNombre, this.lblEdad, this.numNuevaEdad, this.btnCrearPerfil });
 
             this.btnCargarPerfil = CrearBotonEstilizado("CARGAR PERFIL SELECCIONADO", new Rectangle(715, 394, 345, 42), Color.FromArgb(0, 150, 190));
             this.btnPurgarPerfil = CrearBotonEstilizado("PURGAR REGISTRO (BORRAR)", new Rectangle(715, 441, 345, 42), Color.FromArgb(180, 40, 50));
@@ -209,7 +222,7 @@ namespace Nexus.UI
             this.btnConfigSql = CrearBotonEstilizado("CONFIGURAR CADENA", new Rectangle(740, 20, 145, 30), Color.FromArgb(80, 70, 140));
             this.btnConfigSql.Font = new Font("Consolas", 8.5F, FontStyle.Bold);
 
-            this.lblEstadoSql = new Label
+            this.lblEstadoSql = new NexusLabel
             {
                 Text = "ESTADO: Modo JSON Activo | Listo para conmutar a Microsoft SQL Server",
                 Bounds = new Rectangle(20, 54, 555, 24),
@@ -245,14 +258,14 @@ namespace Nexus.UI
             this.pnlPerfiles.Controls.AddRange(new Control[]
             {
                 this.lblTituloNexus, this.lblSubtituloNexus, this.dgvPerfiles,
-                grpNuevo, this.btnCargarPerfil, this.btnPurgarPerfil,
+                this.grpNuevo, this.btnCargarPerfil, this.btnPurgarPerfil,
                 this.grpPersistencia
             });
 
             // =========================================================
             // 2. PANEL PRINCIPAL DE JUEGO (HUD + MAPA 40x20 + LATERAL)
             // =========================================================
-            this.pnlJuego = new Panel
+            this.pnlJuego = new BufferedCanvas
             {
                 Dock = DockStyle.Fill,
                 BackColor = Color.FromArgb(14, 16, 22),
@@ -267,7 +280,7 @@ namespace Nexus.UI
                 BorderStyle = BorderStyle.FixedSingle
             };
 
-            this.lblExploradorInfo = new Label
+            this.lblExploradorInfo = new NexusLabel
             {
                 Text = "EXPLORADOR: --- | NIVEL: 1 (EXP: 0/100)",
                 Font = new Font("Consolas", 11F, FontStyle.Bold),
@@ -275,7 +288,7 @@ namespace Nexus.UI
                 Bounds = new Rectangle(15, 10, 460, 24)
             };
 
-            this.lblRealidadInfo = new Label
+            this.lblRealidadInfo = new NexusLabel
             {
                 Text = "REALIDAD: ---",
                 Font = new Font("Consolas", 11F, FontStyle.Bold),
@@ -283,7 +296,7 @@ namespace Nexus.UI
                 Bounds = new Rectangle(480, 10, 380, 24)
             };
 
-            this.lblIrisEstado = new Label
+            this.lblIrisEstado = new NexusLabel
             {
                 Text = "I.R.I.S.: DORMIDA",
                 Font = new Font("Consolas", 10.5F, FontStyle.Bold),
@@ -293,26 +306,26 @@ namespace Nexus.UI
             };
 
             // Barras de progreso (Vida, Energía, Estabilidad)
-            Label lVida = new Label { Text = "VIDA:", Bounds = new Rectangle(15, 42, 60, 22), ForeColor = Color.LightCoral };
-            this.pbVida = new ProgressBar { Bounds = new Rectangle(75, 42, 190, 20), Maximum = 100, Value = 100 };
-            this.lblVidaVal = new Label { Text = "100/100", Bounds = new Rectangle(270, 42, 90, 22), ForeColor = Color.White };
+            this.lblVidaTitulo = new NexusLabel { Text = "VIDA:", Bounds = new Rectangle(15, 42, 60, 22), ForeColor = Color.LightCoral };
+            this.pbVida = new NexusBar { Bounds = new Rectangle(75, 42, 190, 20), Maximum = 100, Value = 100, FillColor = NexusTheme.Carmesi };
+            this.lblVidaVal = new NexusLabel { Text = "100/100", Bounds = new Rectangle(270, 42, 90, 22), ForeColor = Color.White };
 
-            Label lEne = new Label { Text = "ENERGÍA:", Bounds = new Rectangle(375, 42, 80, 22), ForeColor = Color.Cyan };
-            this.pbEnergia = new ProgressBar { Bounds = new Rectangle(460, 42, 190, 20), Maximum = 10, Value = 10 };
-            this.lblEnergiaVal = new Label { Text = "10/10", Bounds = new Rectangle(655, 42, 80, 22), ForeColor = Color.White };
+            this.lblEnergiaTitulo = new NexusLabel { Text = "ENERGÍA:", Bounds = new Rectangle(375, 42, 80, 22), ForeColor = Color.Cyan };
+            this.pbEnergia = new NexusBar { Bounds = new Rectangle(460, 42, 190, 20), Maximum = 10, Value = 10, FillColor = NexusTheme.Cian };
+            this.lblEnergiaVal = new NexusLabel { Text = "10/10", Bounds = new Rectangle(655, 42, 80, 22), ForeColor = Color.White };
 
-            Label lEst = new Label { Text = "ESTABILIDAD:", Bounds = new Rectangle(750, 42, 110, 22), ForeColor = Color.Violet };
-            this.pbEstabilidad = new ProgressBar { Bounds = new Rectangle(865, 42, 210, 20), Maximum = 100, Value = 50 };
-            this.lblEstabilidadVal = new Label { Text = "50%", Bounds = new Rectangle(1080, 42, 90, 22), ForeColor = Color.White };
+            this.lblEstabilidadTitulo = new NexusLabel { Text = "ESTABILIDAD:", Bounds = new Rectangle(750, 42, 110, 22), ForeColor = Color.Violet };
+            this.pbEstabilidad = new NexusBar { Bounds = new Rectangle(865, 42, 210, 20), Maximum = 100, Value = 50, FillColor = NexusTheme.Magenta };
+            this.lblEstabilidadVal = new NexusLabel { Text = "50%", Bounds = new Rectangle(1080, 42, 90, 22), ForeColor = Color.White };
 
-            this.lblObjetivoInfo = new Label
+            this.lblObjetivoInfo = new NexusLabel
             {
                 Text = "OBJETIVO DE EXPEDICIÓN: [ En Campamento ]",
                 ForeColor = Color.Gold,
                 Bounds = new Rectangle(15, 74, 580, 24)
             };
 
-            this.lblRecursosVal = new Label
+            this.lblRecursosVal = new NexusLabel
             {
                 Text = "FRAGMENTOS: 0  |  RESTOS: 0  |  PROFICIENCIA: 0 PTS  |  MOCHILA: 1/3",
                 ForeColor = Color.Orange,
@@ -323,9 +336,9 @@ namespace Nexus.UI
             this.pnlHud.Controls.AddRange(new Control[]
             {
                 this.lblExploradorInfo, this.lblRealidadInfo, this.lblIrisEstado,
-                lVida, this.pbVida, this.lblVidaVal,
-                lEne, this.pbEnergia, this.lblEnergiaVal,
-                lEst, this.pbEstabilidad, this.lblEstabilidadVal,
+                this.lblVidaTitulo, this.pbVida, this.lblVidaVal,
+                this.lblEnergiaTitulo, this.pbEnergia, this.lblEnergiaVal,
+                this.lblEstabilidadTitulo, this.pbEstabilidad, this.lblEstabilidadVal,
                 this.lblObjetivoInfo, this.lblRecursosVal
             });
 
@@ -350,7 +363,7 @@ namespace Nexus.UI
                 BorderStyle = BorderStyle.FixedSingle
             };
 
-            Label lblMenuCmd = new Label
+            this.lblMenuComandos = new Label
             {
                 Text = "══ PANEL TÁCTICO NEXUS ══",
                 ForeColor = Color.Cyan,
@@ -369,7 +382,7 @@ namespace Nexus.UI
             this.btnExtraerRealidad = CrearBotonEstilizado("¡Iniciar extracción total! (100%)", new Rectangle(14, 281, 312, 34), Color.FromArgb(180, 140, 0));
             this.btnDesconectar = CrearBotonEstilizado("Guardar y cambiar perfil", new Rectangle(14, 318, 312, 30), Color.FromArgb(150, 40, 45));
 
-            Label lblLogTitle = new Label
+            this.lblRegistroTitulo = new NexusLabel
             {
                 Text = "── TELEMETRÍA ──",
                 ForeColor = Color.Orange,
@@ -378,7 +391,7 @@ namespace Nexus.UI
                 Bounds = new Rectangle(12, 355, 138, 28)
             };
 
-            AudioControl audioJuego = new AudioControl { Bounds = new Rectangle(160, 355, 166, 28) };
+            this.audioJuego = new AudioControl { Bounds = new Rectangle(160, 355, 166, 28) };
 
             this.rtbLog = new RichTextBox
             {
@@ -392,10 +405,10 @@ namespace Nexus.UI
 
             this.pnlLateral.Controls.AddRange(new Control[]
             {
-                lblMenuCmd, this.btnExtraerSector, this.btnNuevaIncursion,
+                this.lblMenuComandos, this.btnExtraerSector, this.btnNuevaIncursion,
                 this.btnInventario, this.btnRecargarEnergia, this.btnTienda,
                 this.btnManualEstado, this.btnAtlas, this.btnExtraerRealidad,
-                this.btnDesconectar, lblLogTitle, audioJuego, this.rtbLog
+                this.btnDesconectar, this.lblRegistroTitulo, this.audioJuego, this.rtbLog
             });
 
             this.pnlJuego.Controls.AddRange(new Control[]
@@ -405,6 +418,10 @@ namespace Nexus.UI
 
             this.Controls.Add(this.pnlJuego);
             this.Controls.Add(this.pnlPerfiles);
+
+            // Barra de título propia (se añade la última para acoplarse arriba)
+            this.barraTitulo = new NexusTitleBar();
+            this.Controls.Add(this.barraTitulo);
 
             // Timer de I.R.I.S.
             this.timerIris = new System.Windows.Forms.Timer(this.components)
@@ -438,7 +455,8 @@ namespace Nexus.UI
             this.DoubleBuffered = true;
             this.SetStyle(ControlStyles.AllPaintingInWmPaint |
                           ControlStyles.UserPaint |
-                          ControlStyles.OptimizedDoubleBuffer, true);
+                          ControlStyles.OptimizedDoubleBuffer |
+                          ControlStyles.ResizeRedraw, true);
             this.UpdateStyles();
         }
     }

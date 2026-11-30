@@ -56,16 +56,19 @@ namespace Nexus.UI.Controls
                 g.DrawPath(contorno, marco);
             }
 
-            float cx = 12f, cy = Height / 2f;
+            float radio = Math.Max(6f, Height * 0.28f);
+            float cx = radio + 4f, cy = Height / 2f;
             using (Pen hex = new Pen(ForeColor, 1.6f))
-                g.DrawPolygon(hex, Hexagono(cx, cy, 7.5f));
+                g.DrawPolygon(hex, Hexagono(cx, cy, radio));
             if (Checked)
             {
                 using SolidBrush nucleo = new SolidBrush(ForeColor);
-                g.FillPolygon(nucleo, Hexagono(cx, cy, 4f));
+                g.FillPolygon(nucleo, Hexagono(cx, cy, radio * 0.55f));
             }
 
-            TextRenderer.DrawText(g, Text, Font, new Rectangle(24, 0, Width - 25, Height), ForeColor,
+            int inicio = (int)(cx + radio + 5);
+            TextRenderer.DrawText(g, Text, NexusTheme.FuenteAjustada(g, Text, Font, new Size(Width - inicio - 2, Height)),
+                new Rectangle(inicio, 0, Width - inicio - 1, Height), ForeColor,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix);
 
             if (Focused && ShowFocusCues)

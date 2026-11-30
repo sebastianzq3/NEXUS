@@ -59,6 +59,9 @@ namespace Nexus.UI
 
         // --- RECURSOS VISUALES Y AUDIO ---
         private Image logoPerfilesImg = null;
+        private PictureBox picLogo;
+        private Label lblCreditosPie;
+        private AudioControl audioPerfiles;
         private readonly GeometricRenderer renderizador = new GeometricRenderer();
         private float anguloJugador = 0f;   // Orientación visual del cadete (0 = arriba)
         private float anguloObjetivo = 0f;
@@ -95,6 +98,8 @@ namespace Nexus.UI
             ConfigurarEventos();
             InicializarAnimacionMapa();
             InicializarSistemaPerfiles();
+            ConfigurarVentana();
+            AplicarDiseno();
         }
 
         // =====================================================================
@@ -130,58 +135,45 @@ namespace Nexus.UI
                 logoPerfilesImg = null;
             }
 
-            // Selector de audio en la pantalla de perfiles
-            pnlPerfiles.Controls.Add(new AudioControl { Bounds = new Rectangle(1010, 12, 190, 30) });
+            barraTitulo.Icono = this.Icon;
 
-            // Integrar logo y pie de créditos en pnlPerfiles sin duplicar controles
-            if (pnlPerfiles != null && pnlPerfiles.Controls["picLogoNexus"] == null)
+            // Selector de audio, logo y pie de créditos de la pantalla de perfiles
+            audioPerfiles = new AudioControl();
+            pnlPerfiles.Controls.Add(audioPerfiles);
+
+            picLogo = new PictureBox
             {
-                const int alturaBanner = 88;
+                SizeMode = PictureBoxSizeMode.Zoom,
+                BackColor = pnlPerfiles.BackColor
+            };
 
-                PictureBox picLogo = new PictureBox
-                {
-                    Name = "picLogoNexus",
-                    SizeMode = PictureBoxSizeMode.Zoom,
-                    BackColor = pnlPerfiles.BackColor,
-                    Size = new Size(340, alturaBanner - 8),
-                    Location = new Point(Math.Max(10, (pnlPerfiles.ClientSize.Width - 340) / 2), 8),
-                    Anchor = AnchorStyles.Top
-                };
-
-                if (logoPerfilesImg != null)
-                {
-                    picLogo.Image = logoPerfilesImg;
-                }
-                else
-                {
-                    picLogo.Paint += (s, e) =>
-                    {
-                        e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
-                        using Font f = new Font("Consolas", 26f, FontStyle.Bold);
-                        using Pen p = new Pen(Color.Cyan, 1.5f);
-                        using StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
-                        e.Graphics.DrawRectangle(p, 1, 1, picLogo.Width - 3, picLogo.Height - 3);
-                        e.Graphics.DrawString("N E X U S", f, Brushes.Cyan, picLogo.ClientRectangle, sf);
-                    };
-                }
-
-                pnlPerfiles.Controls.Add(picLogo);
-                picLogo.BringToFront();
-
-                Label lblPie = new Label
-                {
-                    Name = "lblCreditosPie",
-                    Text = "Desarrollado por Sebastián Zubieta Quiroga — Ingeniería de Sistemas",
-                    Dock = DockStyle.Bottom,
-                    Height = 24,
-                    TextAlign = ContentAlignment.MiddleCenter,
-                    ForeColor = Color.FromArgb(135, 165, 195),
-                    BackColor = Color.FromArgb(10, 12, 18),
-                    Font = new Font("Consolas", 8.5f, FontStyle.Regular)
-                };
-                pnlPerfiles.Controls.Add(lblPie);
-                lblPie.BringToFront();
+            if (logoPerfilesImg != null)
+            {
+                picLogo.Image = logoPerfilesImg;
             }
+            else
+            {
+                picLogo.Paint += (s, e) =>
+                {
+                    e.Graphics.SmoothingMode = SmoothingMode.AntiAlias;
+                    using Pen p = new Pen(Color.Cyan, 1.5f);
+                    using StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+                    e.Graphics.DrawRectangle(p, 1, 1, picLogo.Width - 3, picLogo.Height - 3);
+                    e.Graphics.DrawString("N E X U S", NexusTheme.Fuente(26f, FontStyle.Bold), Brushes.Cyan, picLogo.ClientRectangle, sf);
+                };
+            }
+            pnlPerfiles.Controls.Add(picLogo);
+
+            lblCreditosPie = new Label
+            {
+                Text = "Desarrollado por Sebastián Zubieta Quiroga — Ingeniería de Sistemas",
+                Dock = DockStyle.Bottom,
+                Height = 24,
+                TextAlign = ContentAlignment.MiddleCenter,
+                ForeColor = Color.FromArgb(135, 165, 195),
+                BackColor = Color.FromArgb(10, 12, 18)
+            };
+            pnlPerfiles.Controls.Add(lblCreditosPie);
         }
 
         private void InicializarAnimacionMapa()
@@ -334,8 +326,11 @@ namespace Nexus.UI
             return btn;
         }
 
-        private DialogResult MostrarModal(Form modal, NexusSound apertura = NexusSound.ModalOpen, int retardoMs = 0)
+        private DialogResult MostrarModal(NexusForm modal, NexusSound apertura = NexusSound.ModalOpen, int retardoMs = 0)
         {
+            // El modal acompaña la escala de la ventana sin salirse de ella.
+            float cabe = Math.Min((ClientSize.Width - 40f) / modal.Width, (ClientSize.Height - 20f) / modal.Height);
+            modal.Escalar(Math.Clamp(Math.Min(escalaUi, cabe), 0.8f, 1.35f));
             NexusAudioService.Actual.Reproducir(apertura, retardoMs);
             DialogResult resultado = modal.ShowDialog(this);
             NexusAudioService.Actual.Reproducir(NexusSound.ModalClose);
@@ -473,14 +468,10 @@ namespace Nexus.UI
 
         private void BtnConfigSql_Click(object sender, EventArgs e)
         {
-            using Form frmConfig = new Form
+            using NexusForm frmConfig = new NexusForm
             {
                 Text = "CONFIGURACIÓN DE CONEXIÓN SQL SERVER",
-                Size = new Size(620, 240),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false,
+                AreaContenido = new Size(604, 201),
                 BackColor = Color.FromArgb(20, 24, 32),
                 ForeColor = Color.White
             };
@@ -520,7 +511,7 @@ namespace Nexus.UI
                 frmConfig.Close();
             };
 
-            frmConfig.Controls.AddRange(new Control[] { lbl, txtCadena, btnDefecto, btnGuardar });
+            frmConfig.Contenido.Controls.AddRange(new Control[] { lbl, txtCadena, btnDefecto, btnGuardar });
             if (MostrarModal(frmConfig) == DialogResult.OK)
             {
                 if (modoActualPersistencia == ModoPersistencia.SqlServer)
@@ -1152,11 +1143,11 @@ namespace Nexus.UI
             using StringFormat sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
 
             // Textos flotantes
-            Font fontFlotante = NexusTheme.Fuente(9F, FontStyle.Bold);
+            Font fontFlotante = F(9F, FontStyle.Bold);
             foreach (TextoFlotante tf in textosFlotantes)
             {
                 int a = Math.Max(0, Math.Min(255, (int)(255 * (tf.Vida / tf.VidaMax))));
-                RectangleF rTxt = new RectangleF(tf.X - 80, tf.Y - 10, 160, 20);
+                RectangleF rTxt = new RectangleF(tf.X - P(90), tf.Y - P(10), P(180), P(20));
                 g.DrawString(tf.Texto, fontFlotante, renderizador.Pincel(Color.FromArgb(a, 0, 0, 0)), new RectangleF(rTxt.X + 1, rTxt.Y + 1, rTxt.Width, rTxt.Height), sf);
                 g.DrawString(tf.Texto, fontFlotante, renderizador.Pincel(Color.FromArgb(a, tf.Color)), rTxt, sf);
             }
@@ -1169,14 +1160,15 @@ namespace Nexus.UI
             {
                 g.FillRectangle(renderizador.Pincel(Color.FromArgb(115, 8, 12, 20)), 0, 0, canvasMapa.ClientSize.Width, canvasMapa.ClientSize.Height);
 
-                int bw = Math.Min(560, canvasMapa.ClientSize.Width - 40);
-                Rectangle bannerRect = new Rectangle((canvasMapa.ClientSize.Width - bw) / 2, canvasMapa.ClientSize.Height / 2 - 32, bw, 64);
+                int bw = Math.Min(P(580), canvasMapa.ClientSize.Width - 40);
+                Rectangle bannerRect = new Rectangle((canvasMapa.ClientSize.Width - bw) / 2, canvasMapa.ClientSize.Height / 2 - P(34), bw, P(68));
                 using GraphicsPath banner = NexusTheme.Biselado(bannerRect, 12);
                 g.FillPath(renderizador.Pincel(Color.FromArgb(230, 16, 24, 38)), banner);
                 g.DrawPath(renderizador.Lapiz(Color.FromArgb(140 + (int)(pulso * 115), 0, 229, 255), 2F), banner);
 
                 g.DrawString("EN CAMPAMENTO // MAPA CONGELADO\nPulsa 'Explorar realidad' en el Panel Táctico para desplegarte",
-                    NexusTheme.Fuente(11F, FontStyle.Bold), renderizador.Pincel(Color.Cyan), bannerRect, sf);
+                    NexusTheme.FuenteAjustada(g, "Pulsa 'Explorar realidad' en el Panel Táctico para desplegarte", F(11F, FontStyle.Bold), new Size(bw - 16, P(30))),
+                    renderizador.Pincel(Color.Cyan), bannerRect, sf);
             }
 
             // Borde de alerta si I.R.I.S. está acechando o invadiendo
@@ -1208,25 +1200,21 @@ namespace Nexus.UI
             bool bloqueoActivo = false;
             Color fondoNormal = Color.FromArgb(18, 14, 22);
 
-            using Form frmCombate = new Form
+            using NexusForm frmCombate = new NexusForm
             {
                 Text = $"ALERTA DE COMBATE // {enemigo.Nombre.ToUpper()}",
-                Size = new Size(560, 440),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false,
-                ControlBox = false,
+                AreaContenido = new Size(544, 401),
+                PermitirCerrar = false,
                 BackColor = fondoNormal,
                 ForeColor = Color.White,
                 Font = new Font("Consolas", 10F)
             };
 
             Label lblEnemigo = new Label { Bounds = new Rectangle(25, 20, 500, 26), ForeColor = Color.FromArgb(255, 90, 90), Font = new Font("Consolas", 12F, FontStyle.Bold) };
-            ProgressBar pbEnemigo = new ProgressBar { Bounds = new Rectangle(25, 50, 495, 22), Maximum = enemigo.VidaMax, Value = enemigo.Vida };
+            NexusBar pbEnemigo = new NexusBar { Bounds = new Rectangle(25, 50, 495, 22), Maximum = enemigo.VidaMax, Value = enemigo.Vida, FillColor = NexusTheme.Rojo };
 
             Label lblCadete = new Label { Bounds = new Rectangle(25, 88, 500, 26), ForeColor = Color.SpringGreen, Font = new Font("Consolas", 11F, FontStyle.Bold) };
-            ProgressBar pbCadete = new ProgressBar { Bounds = new Rectangle(25, 118, 495, 22), Maximum = cadete.VidaMax, Value = cadete.Vida };
+            NexusBar pbCadete = new NexusBar { Bounds = new Rectangle(25, 118, 495, 22), Maximum = cadete.VidaMax, Value = cadete.Vida, FillColor = NexusTheme.Verde };
 
             RichTextBox rtbCombate = new RichTextBox
             {
@@ -1414,7 +1402,7 @@ namespace Nexus.UI
             btnEscapar.Click += (s, e) => EjecutarTurno("4");
 
             RefrescarBarrasCombate();
-            frmCombate.Controls.AddRange(new Control[] { lblEnemigo, pbEnemigo, lblCadete, pbCadete, rtbCombate, btnLigero, btnPesado, btnBloquear, btnEscapar });
+            frmCombate.Contenido.Controls.AddRange(new Control[] { lblEnemigo, pbEnemigo, lblCadete, pbCadete, rtbCombate, btnLigero, btnPesado, btnBloquear, btnEscapar });
             MostrarModal(frmCombate);
         }
 
@@ -1425,14 +1413,10 @@ namespace Nexus.UI
         {
             if (!sobreAnomalia && enExpedicion) return;
 
-            using Form frmInv = new Form
+            using NexusForm frmInv = new NexusForm
             {
                 Text = sobreAnomalia ? "INTERFAZ DE MANIPULACIÓN // SELLAR ANOMALÍA" : "SISTEMA DE GESTIÓN Y SÍNTESIS (INVENTARIO)",
-                Size = new Size(760, 510),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false,
+                AreaContenido = new Size(744, 471),
                 BackColor = Color.FromArgb(16, 20, 28),
                 ForeColor = Color.White,
                 Font = new Font("Consolas", 10F)
@@ -1650,7 +1634,7 @@ namespace Nexus.UI
 
             RecargarListasInventario(0);
 
-            frmInv.Controls.AddRange(new Control[]
+            frmInv.Contenido.Controls.AddRange(new Control[]
             {
                 lblRec, lstObjetos, rtbDetalle, btnUsarAnomalia, btnDescartar,
                 lblPistasTitulo, lstPistas, btnCraftPista, btnCraftObjeto
@@ -1678,15 +1662,11 @@ namespace Nexus.UI
             bool respondida = false;
             int segundosRestantes = 25;
 
-            using Form frmTrivia = new Form
+            using NexusForm frmTrivia = new NexusForm
             {
                 Text = "SOPORTE VITAL // FILTRO DE SEGURIDAD C#",
-                Size = new Size(680, tieneCodigo ? 610 : 525),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false,
-                ControlBox = false,
+                AreaContenido = new Size(664, (tieneCodigo ? 610 : 525) - 39),
+                PermitirCerrar = false,
                 BackColor = Color.FromArgb(14, 18, 28),
                 ForeColor = Color.White,
                 Font = new Font("Consolas", 10F)
@@ -1709,11 +1689,12 @@ namespace Nexus.UI
                 Font = new Font("Consolas", 10.5F, FontStyle.Bold)
             };
 
-            ProgressBar pbTiempo = new ProgressBar
+            NexusBar pbTiempo = new NexusBar
             {
-                Bounds = new Rectangle(22, 42, 620, 12),
+                Bounds = new Rectangle(22, 42, 620, 14),
                 Maximum = 25,
-                Value = 25
+                Value = 25,
+                FillColor = NexusTheme.Verde
             };
 
             Label lblEnunciado = new Label
@@ -1851,6 +1832,7 @@ namespace Nexus.UI
 
                 if (segundosRestantes <= 5) lblTiempo.ForeColor = Color.Red;
                 else if (segundosRestantes <= 10) lblTiempo.ForeColor = Color.Gold;
+                if (segundosRestantes <= 10) pbTiempo.FillColor = segundosRestantes <= 5 ? NexusTheme.Rojo : NexusTheme.Oro;
 
                 if (segundosRestantes <= 0)
                     ResolverTrivia(-1, true);
@@ -1864,14 +1846,14 @@ namespace Nexus.UI
                 timerTrivia.Dispose();
             };
 
-            frmTrivia.Controls.Add(lblMeta);
-            frmTrivia.Controls.Add(lblTiempo);
-            frmTrivia.Controls.Add(pbTiempo);
-            frmTrivia.Controls.Add(lblEnunciado);
-            if (rtbCodigo != null) frmTrivia.Controls.Add(rtbCodigo);
-            frmTrivia.Controls.AddRange(botonesOpciones);
-            frmTrivia.Controls.Add(rtbExplicacion);
-            frmTrivia.Controls.Add(btnContinuar);
+            frmTrivia.Contenido.Controls.Add(lblMeta);
+            frmTrivia.Contenido.Controls.Add(lblTiempo);
+            frmTrivia.Contenido.Controls.Add(pbTiempo);
+            frmTrivia.Contenido.Controls.Add(lblEnunciado);
+            if (rtbCodigo != null) frmTrivia.Contenido.Controls.Add(rtbCodigo);
+            frmTrivia.Contenido.Controls.AddRange(botonesOpciones);
+            frmTrivia.Contenido.Controls.Add(rtbExplicacion);
+            frmTrivia.Contenido.Controls.Add(btnContinuar);
 
             timerTrivia.Start();
             MostrarModal(frmTrivia, NexusSound.TriviaStart, desdeCasillaMapa ? 300 : 0);
@@ -1889,14 +1871,10 @@ namespace Nexus.UI
         {
             if (enExpedicion) return;
 
-            using Form frmTienda = new Form
+            using NexusForm frmTienda = new NexusForm
             {
                 Text = "TIENDA DE PROFICIENCIA NEXUS // MERCADO DE SOFTWARE",
-                Size = new Size(620, 340),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false,
+                AreaContenido = new Size(604, 301),
                 BackColor = Color.FromArgb(20, 18, 30),
                 ForeColor = Color.White,
                 Font = new Font("Consolas", 10F)
@@ -1976,7 +1954,7 @@ namespace Nexus.UI
             };
 
             ActualizarTextosTienda();
-            frmTienda.Controls.AddRange(new Control[] { lblPts, btnUpInv, btnUpVida, btnUpEne });
+            frmTienda.Contenido.Controls.AddRange(new Control[] { lblPts, btnUpInv, btnUpVida, btnUpEne });
             MostrarModal(frmTienda);
             GuardarJuego();
             this.Focus();
@@ -2027,14 +2005,10 @@ namespace Nexus.UI
 
             using GeometricRenderer dibujoAtlas = new GeometricRenderer();
 
-            using Form frmAtlas = new Form
+            using NexusForm frmAtlas = new NexusForm
             {
                 Text = "ATLAS MULTIVERSAL DE REALIDADES [18 Filas x 12 Columnas]",
-                Size = new Size(680, 620),
-                StartPosition = FormStartPosition.CenterParent,
-                FormBorderStyle = FormBorderStyle.FixedDialog,
-                MaximizeBox = false,
-                MinimizeBox = false,
+                AreaContenido = new Size(664, 581),
                 BackColor = Color.FromArgb(14, 16, 24),
                 ForeColor = Color.White,
                 Font = new Font("Consolas", 9.5F)
@@ -2065,15 +2039,18 @@ namespace Nexus.UI
                 g.SmoothingMode = SmoothingMode.AntiAlias;
                 g.Clear(NexusTheme.Fondo);
 
-                const int offsetX = 58, offsetY = 28, cellW = 44, cellH = 24;
-                Font f = NexusTheme.Fuente(9.5F, FontStyle.Bold);
+                float k = Math.Min(canvasAtlas.ClientSize.Width / 623f, canvasAtlas.ClientSize.Height / 468f);
+                int cellW = (int)(44 * k), cellH = (int)(24 * k);
+                int offsetX = (canvasAtlas.ClientSize.Width - cellW * AtlasRealidades.ancho + (int)(32 * k)) / 2;
+                int offsetY = (int)(28 * k);
+                Font f = NexusTheme.Escalada(9.5F, k, FontStyle.Bold);
 
                 for (int c = 0; c < AtlasRealidades.ancho; c++)
-                    TextRenderer.DrawText(g, $"{c:D2}", f, new Rectangle(offsetX + c * cellW, 4, cellW, 20), Color.Cyan);
+                    TextRenderer.DrawText(g, $"{c:D2}", f, new Rectangle(offsetX + c * cellW, 4, cellW, offsetY - 6), Color.Cyan, TextFormatFlags.HorizontalCenter);
 
                 for (int r = 0; r < AtlasRealidades.alto; r++)
                 {
-                    TextRenderer.DrawText(g, $"{r:D2}", f, new Rectangle(14, offsetY + r * cellH, 34, cellH), Color.Cyan);
+                    TextRenderer.DrawText(g, $"{r:D2}", f, new Rectangle(offsetX - (int)(44 * k), offsetY + r * cellH, (int)(40 * k), cellH), Color.Cyan, TextFormatFlags.VerticalCenter);
                     for (int c = 0; c < AtlasRealidades.ancho; c++)
                     {
                         dibujoAtlas.DibujarSector(g,
@@ -2096,14 +2073,16 @@ namespace Nexus.UI
             {
                 Graphics g = e.Graphics;
                 g.SmoothingMode = SmoothingMode.AntiAlias;
+                float k = leyendaAtlas.ClientSize.Width / 625f;
                 int x = 0;
 
                 void Entrada(string nombre, EstadoSector estado, Color color, int ancho)
                 {
-                    dibujoAtlas.DibujarSector(g, new RectangleF(x, 3, 24, 20), estado, color);
-                    TextRenderer.DrawText(g, nombre, NexusTheme.Fuente(8.5F, FontStyle.Bold),
-                        new Rectangle(x + 27, 3, ancho - 27, 20), Color.LightGray, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
-                    x += ancho;
+                    int alto = leyendaAtlas.ClientSize.Height - 4;
+                    dibujoAtlas.DibujarSector(g, new RectangleF(x, 2, 24 * k, alto), estado, color);
+                    TextRenderer.DrawText(g, nombre, NexusTheme.Escalada(8.5F, k, FontStyle.Bold),
+                        new Rectangle(x + (int)(27 * k), 2, (int)((ancho - 27) * k), alto), Color.LightGray, TextFormatFlags.Left | TextFormatFlags.VerticalCenter);
+                    x += (int)(ancho * k);
                 }
 
                 foreach (Anomalia a in new[] { Anomalia.Tiempo, Anomalia.Espacio, Anomalia.Mente, Anomalia.Silencio })
@@ -2131,7 +2110,7 @@ namespace Nexus.UI
                 NexusDialog.Mostrar($"Coordenadas [{f:D2}, {c:D2}] analizadas.\nDominio Cuántico: {Dominio(f, c)}\nEstado de Celda: {estado}", "ESCÁNER DEL ATLAS", MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
 
-            frmAtlas.Controls.AddRange(new Control[] { canvasAtlas, leyendaAtlas, lF, numFila, lC, numCol, btnEscanear });
+            frmAtlas.Contenido.Controls.AddRange(new Control[] { canvasAtlas, leyendaAtlas, lF, numFila, lC, numCol, btnEscanear });
             MostrarModal(frmAtlas);
             this.Focus();
         }

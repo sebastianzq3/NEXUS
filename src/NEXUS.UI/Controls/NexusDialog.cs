@@ -11,7 +11,7 @@ namespace Nexus.UI.Controls
     /// Reemplazo táctico de <see cref="MessageBox"/> para que ningún aviso use el estilo
     /// clásico de Windows. Admite OK y Sí/No con los mismos resultados.
     /// </summary>
-    public sealed class NexusDialog : Form
+    public sealed class NexusDialog : NexusForm
     {
         private readonly Color acento;
         private readonly MessageBoxIcon icono;
@@ -53,16 +53,10 @@ namespace Nexus.UI.Controls
             };
 
             Text = titulo;
-            FormBorderStyle = FormBorderStyle.FixedDialog;
-            MaximizeBox = false;
-            MinimizeBox = false;
-            ShowIcon = false;
-            ShowInTaskbar = false;
-            ControlBox = !exigeRespuesta;
+            PermitirCerrar = !exigeRespuesta;
             BackColor = Color.FromArgb(16, 20, 28);
             ForeColor = NexusTheme.Texto;
-            Font = NexusTheme.Fuente(10f);
-            DoubleBuffered = true;
+            Contenido.Paint += PintarSeveridad;
 
             int alturaMaxima = Screen.PrimaryScreen.WorkingArea.Height - 150;
             int anchoTexto = 500;
@@ -78,7 +72,7 @@ namespace Nexus.UI.Controls
             bool conDesplazamiento = altoTexto > alturaMaxima;
             int altoVisible = Math.Min(altoTexto, alturaMaxima);
 
-            ClientSize = new Size(anchoTexto + 120, altoVisible + 98);
+            AreaContenido = new Size(anchoTexto + 120, altoVisible + 98);
 
             Panel contenedor = new Panel
             {
@@ -95,24 +89,24 @@ namespace Nexus.UI.Controls
                 BackColor = BackColor
             };
             contenedor.Controls.Add(lblTexto);
-            Controls.Add(contenedor);
+            Contenido.Controls.Add(contenedor);
 
-            int yBotones = ClientSize.Height - 54;
+            int yBotones = AreaContenido.Height - 54;
             if (exigeRespuesta)
             {
-                NexusButton si = CrearBoton("SÍ", DialogResult.Yes, Color.FromArgb(0, 150, 100), ClientSize.Width - 310, yBotones);
-                NexusButton no = CrearBoton("NO", DialogResult.No, Color.FromArgb(160, 45, 55), ClientSize.Width - 160, yBotones);
+                NexusButton si = CrearBoton("SÍ", DialogResult.Yes, Color.FromArgb(0, 150, 100), AreaContenido.Width - 310, yBotones);
+                NexusButton no = CrearBoton("NO", DialogResult.No, Color.FromArgb(160, 45, 55), AreaContenido.Width - 160, yBotones);
                 AcceptButton = si;
-                Controls.Add(si);
-                Controls.Add(no);
+                Contenido.Controls.Add(si);
+                Contenido.Controls.Add(no);
                 ActiveControl = si;
             }
             else
             {
-                NexusButton ok = CrearBoton("ACEPTAR", DialogResult.OK, Color.FromArgb(0, 130, 165), ClientSize.Width - 160, yBotones);
+                NexusButton ok = CrearBoton("ACEPTAR", DialogResult.OK, Color.FromArgb(0, 130, 165), AreaContenido.Width - 160, yBotones);
                 AcceptButton = ok;
                 CancelButton = ok;
-                Controls.Add(ok);
+                Contenido.Controls.Add(ok);
                 ActiveControl = ok;
             }
         }
@@ -147,18 +141,18 @@ namespace Nexus.UI.Controls
             base.OnFormClosing(e);
         }
 
-        protected override void OnPaint(PaintEventArgs e)
+        private void PintarSeveridad(object sender, PaintEventArgs e)
         {
-            base.OnPaint(e);
             Graphics g = e.Graphics;
+            Size area = Contenido.ClientSize;
             g.SmoothingMode = SmoothingMode.AntiAlias;
 
             using SolidBrush relleno = new SolidBrush(Color.FromArgb(45, acento));
             using SolidBrush solido = new SolidBrush(acento);
             using Pen contorno = new Pen(acento, 2.2f) { LineJoin = LineJoin.Round };
 
-            g.FillRectangle(solido, 0, 0, ClientSize.Width, 3);
-            g.DrawLine(contorno, 20, ClientSize.Height - 64, ClientSize.Width - 20, ClientSize.Height - 64);
+            g.FillRectangle(solido, 0, 0, area.Width, 3);
+            g.DrawLine(contorno, 20, area.Height - 64, area.Width - 20, area.Height - 64);
 
             // Icono geométrico según la severidad.
             const float cx = 48, cy = 52, r = 24;
