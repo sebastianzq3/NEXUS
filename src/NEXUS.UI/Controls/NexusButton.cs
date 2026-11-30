@@ -4,10 +4,10 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using Interfaz.Audio;
-using Interfaz.Graficos;
+using Nexus.UI.Audio;
+using Nexus.UI.Rendering;
 
-namespace Interfaz.Controles
+namespace Nexus.UI.Controls
 {
     public enum IconoBoton
     {
@@ -101,7 +101,7 @@ namespace Interfaz.Controles
 
         /// <summary>Sonido al pulsar. Usa null si la acción ya tiene su propio efecto.</summary>
         [DesignerSerializationVisibility(DesignerSerializationVisibility.Hidden)]
-        public SonidoNexus? SonidoClic { get; set; } = SonidoNexus.Clic;
+        public NexusSound? SonidoClic { get; set; } = NexusSound.Click;
 
         /// <summary>
         /// Si es false el botón no toma el foco del teclado, de modo que las flechas
@@ -125,7 +125,7 @@ namespace Interfaz.Controles
         {
             base.OnMouseEnter(e);
             encima = true;
-            if (Enabled) NexusAudioService.Actual.Reproducir(SonidoNexus.Hover);
+            if (Enabled) NexusAudioService.Actual.Reproducir(NexusSound.Hover);
             Animar();
         }
 

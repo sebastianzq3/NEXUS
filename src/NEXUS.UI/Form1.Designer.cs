@@ -1,11 +1,11 @@
 ﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
-using Interfaz.Controles;
+using Nexus.UI.Controls;
 
 // no se encontraron entradas inválidas
 
-namespace Interfaz
+namespace Nexus.UI
 {
     partial class Form1
     {
@@ -51,7 +51,7 @@ namespace Interfaz
 
         // Lienzo Central del Mapa 40x20 (GDI+ DoubleBuffered)
         private BufferedCanvas canvasMapa;
-        private LeyendaMapa leyendaMapa;
+        private MapLegend leyendaMapa;
 
         // Panel Lateral Derecho: Controles de Hub y Log
         private Panel pnlLateral;
@@ -222,7 +222,7 @@ namespace Interfaz
 
             this.lblDetalleMotor = new Label
             {
-                Text = "Conexión objetivo: .\\SQLEXPRESS | Base: NexusDB (6 tablas 3FN, transacciones ACID, ADO.NET puro)\nPara inicializar la BD relacional: powershell -ExecutionPolicy Bypass -File .\\database\\ejecutar_scripts.ps1",
+                Text = "Conexión objetivo: .\\SQLEXPRESS | Base: NexusDB (6 tablas 3FN, transacciones ACID, ADO.NET puro)\nPara inicializar la BD relacional: powershell -ExecutionPolicy Bypass -File .\\database\\run_scripts.ps1",
                 Bounds = new Rectangle(20, 84, 860, 55),
                 Font = new Font("Consolas", 8.2F, FontStyle.Regular),
                 ForeColor = Color.FromArgb(140, 165, 195)
@@ -337,7 +337,7 @@ namespace Interfaz
                 BorderStyle = BorderStyle.FixedSingle
             };
 
-            this.leyendaMapa = new LeyendaMapa
+            this.leyendaMapa = new MapLegend
             {
                 Bounds = new Rectangle(15, 610, 840, 62)
             };
@@ -378,7 +378,7 @@ namespace Interfaz
                 Bounds = new Rectangle(12, 355, 138, 28)
             };
 
-            ControlAudio audioJuego = new ControlAudio { Bounds = new Rectangle(160, 355, 166, 28) };
+            AudioControl audioJuego = new AudioControl { Bounds = new Rectangle(160, 355, 166, 28) };
 
             this.rtbLog = new RichTextBox
             {

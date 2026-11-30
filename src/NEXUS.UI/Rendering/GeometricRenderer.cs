@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
-namespace Interfaz.Graficos
+namespace Nexus.UI.Rendering
 {
     /// <summary>Datos de animación y contexto con los que se dibuja una casilla.</summary>
     public struct ContextoFigura
@@ -30,7 +30,7 @@ namespace Interfaz.Graficos
     /// Los caracteres de <c>MapaLocal</c> siguen siendo solo el código interno de cada casilla.
     /// Pinceles y lápices se reutilizan entre fotogramas y se liberan en <see cref="Dispose"/>.
     /// </summary>
-    public sealed class RenderizadorGeometrico : IDisposable
+    public sealed class GeometricRenderer : IDisposable
     {
         private const int LimiteCache = 900;
 

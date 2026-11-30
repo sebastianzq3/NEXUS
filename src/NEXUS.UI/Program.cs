@@ -1,8 +1,8 @@
 using System;
 using System.Windows.Forms;
-using Interfaz.Audio;
+using Nexus.UI.Audio;
 
-namespace Interfaz
+namespace Nexus.UI
 {
     internal static class Program
     {
@@ -17,7 +17,7 @@ namespace Interfaz
             // El servicio de audio se libera al salir (guarda volumen y silencio).
             using (NexusAudioService.Actual)
             {
-                using (FrmSplash splash = new FrmSplash())
+                using (SplashForm splash = new SplashForm())
                 {
                     splash.ShowDialog();
                 }

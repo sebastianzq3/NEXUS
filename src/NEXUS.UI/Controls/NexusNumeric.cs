@@ -2,9 +2,9 @@ using System;
 using System.ComponentModel;
 using System.Drawing;
 using System.Windows.Forms;
-using Interfaz.Graficos;
+using Nexus.UI.Rendering;
 
-namespace Interfaz.Controles
+namespace Nexus.UI.Controls
 {
     /// <summary>
     /// Selector numérico entero con botones − / + tácticos (sustituye a NumericUpDown).

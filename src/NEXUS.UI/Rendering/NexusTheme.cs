@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 
-namespace Interfaz.Graficos
+namespace Nexus.UI.Rendering
 {
     /// <summary>
     /// Paleta, tipografías y utilidades de color compartidas por toda la interfaz táctica.

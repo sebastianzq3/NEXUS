@@ -1,13 +1,13 @@
 using System;
 using System.IO;
 
-namespace Interfaz.Audio
+namespace Nexus.UI.Audio
 {
     /// <summary>
     /// Lee archivos WAV (PCM de 8, 16, 24 o 32 bits, o flotante de 32 bits) y los convierte
     /// al formato del mezclador: estéreo, 16 bits, 44100 Hz.
     /// </summary>
-    internal static class LectorWav
+    internal static class WavReader
     {
         private const long TamanoMaximo = 20 * 1024 * 1024;
 
@@ -67,24 +67,24 @@ namespace Interfaz.Audio
             int framesOrigen = pcm.Length / bytesFrame;
             if (framesOrigen == 0) throw new InvalidDataException("El archivo no contiene audio.");
 
-            int framesDestino = (int)((long)framesOrigen * MezcladorAudio.FrecuenciaMuestreo / frecuencia);
-            short[] salida = new short[framesDestino * MezcladorAudio.Canales];
+            int framesDestino = (int)((long)framesOrigen * AudioMixer.FrecuenciaMuestreo / frecuencia);
+            short[] salida = new short[framesDestino * AudioMixer.Canales];
 
             for (int i = 0; i < framesDestino; i++)
             {
                 // Remuestreo lineal.
-                double posicion = (double)i * frecuencia / MezcladorAudio.FrecuenciaMuestreo;
+                double posicion = (double)i * frecuencia / AudioMixer.FrecuenciaMuestreo;
                 int a = Math.Min((int)posicion, framesOrigen - 1);
                 int b = Math.Min(a + 1, framesOrigen - 1);
                 float t = (float)(posicion - a);
 
-                for (int c = 0; c < MezcladorAudio.Canales; c++)
+                for (int c = 0; c < AudioMixer.Canales; c++)
                 {
                     int canal = Math.Min(c, canales - 1);
                     float va = Muestra(pcm, a * bytesFrame + canal * bytesMuestra, bits, esFlotante);
                     float vb = Muestra(pcm, b * bytesFrame + canal * bytesMuestra, bits, esFlotante);
                     float v = va + (vb - va) * t;
-                    salida[i * MezcladorAudio.Canales + c] = (short)(Math.Clamp(v, -1f, 1f) * short.MaxValue);
+                    salida[i * AudioMixer.Canales + c] = (short)(Math.Clamp(v, -1f, 1f) * short.MaxValue);
                 }
             }
 

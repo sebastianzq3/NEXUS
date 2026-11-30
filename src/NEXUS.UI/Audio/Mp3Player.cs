@@ -5,14 +5,14 @@ using System.Text;
 using System.Threading;
 using System.Windows.Forms;
 
-namespace Interfaz.Audio
+namespace Nexus.UI.Audio
 {
     /// <summary>
     /// Reproduce archivos MP3 con el soporte multimedia nativo de Windows (MCI).
     /// Los dispositivos MCI pertenecen al hilo que los abre, así que se usa un hilo STA
     /// propio con bucle de mensajes. Solo se crea si existe algún .mp3 que reproducir.
     /// </summary>
-    internal sealed class ReproductorMp3 : IDisposable
+    internal sealed class Mp3Player : IDisposable
     {
         [DllImport("winmm.dll", CharSet = CharSet.Unicode)]
         private static extern int mciSendString(string comando, StringBuilder respuesta, int longitud, IntPtr ventana);
@@ -23,7 +23,7 @@ namespace Interfaz.Audio
         private Control ancla;
         private bool liberado;
 
-        public ReproductorMp3()
+        public Mp3Player()
         {
             hilo = new Thread(() =>
             {

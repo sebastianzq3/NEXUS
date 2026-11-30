@@ -1,12 +1,12 @@
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using Interfaz.Graficos;
+using Nexus.UI.Rendering;
 
-namespace Interfaz.Controles
+namespace Nexus.UI.Controls
 {
     /// <summary>Leyenda del mapa dibujada con las mismas figuras geométricas que el tablero.</summary>
-    public class LeyendaMapa : Control
+    public class MapLegend : Control
     {
         private const char CodigoCadete = '@';
 
@@ -16,9 +16,9 @@ namespace Interfaz.Controles
             ('Ж', "Enemigo"), ('Φ', "Energía"), ('♡', "Salud"), ('?', "Evento"), ('▓', "Vacío cuántico")
         };
 
-        private readonly RenderizadorGeometrico renderizador = new RenderizadorGeometrico();
+        private readonly GeometricRenderer renderizador = new GeometricRenderer();
 
-        public LeyendaMapa()
+        public MapLegend()
         {
             SetStyle(ControlStyles.UserPaint | ControlStyles.AllPaintingInWmPaint |
                      ControlStyles.OptimizedDoubleBuffer | ControlStyles.ResizeRedraw, true);

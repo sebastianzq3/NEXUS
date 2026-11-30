@@ -5,42 +5,42 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.Tasks;
 
-namespace Interfaz.Audio
+namespace Nexus.UI.Audio
 {
     /// <summary>
     /// Eventos sonoros del juego. El nombre de archivo en Assets/Audio es el nombre
     /// del evento en minúsculas y separado por guiones bajos (AtaqueLigero → ataque_ligero.wav).
     /// </summary>
-    public enum SonidoNexus
+    public enum NexusSound
     {
-        Clic,
+        Click,
         Hover,
-        Paso,
-        RecogerRestos,
-        RecogerFragmento,
-        RecogerNucleo,
-        RecogerSalud,
-        Evento,
-        ModalAbrir,
-        ModalCerrar,
-        ModoExploracion,
-        ModoCampamento,
-        AtaqueLigero,
-        AtaquePesado,
-        Bloqueo,
-        Impacto,
-        Victoria,
-        Huida,
-        Derrota,
-        TriviaInicio,
-        TriviaCorrecta,
-        TriviaIncorrecta,
-        TriviaTiempo,
-        AlertaIris,
-        Extraccion,
-        Guardado,
+        Step,
+        PickupScrap,
+        PickupFragment,
+        PickupCore,
+        PickupHealth,
+        Event,
+        ModalOpen,
+        ModalClose,
+        ExplorationMode,
+        CampMode,
+        LightAttack,
+        HeavyAttack,
+        Block,
+        Hit,
+        Victory,
+        Escape,
+        Defeat,
+        TriviaStart,
+        TriviaCorrect,
+        TriviaWrong,
+        TriviaTimeout,
+        IrisAlert,
+        Extraction,
+        Save,
         Error,
-        Arranque
+        Startup
     }
 
     /// <summary>
@@ -65,11 +65,11 @@ namespace Interfaz.Audio
 
         private readonly string rutaPreferencias;
         private readonly Preferencias preferencias;
-        private readonly Dictionary<SonidoNexus, Lazy<short[]>> clips = new Dictionary<SonidoNexus, Lazy<short[]>>();
-        private readonly Dictionary<SonidoNexus, string> archivosMp3 = new Dictionary<SonidoNexus, string>();
-        private readonly Dictionary<SonidoNexus, long> ultimaReproduccion = new Dictionary<SonidoNexus, long>();
-        private readonly MezcladorAudio mezclador;
-        private ReproductorMp3 reproductorMp3;
+        private readonly Dictionary<NexusSound, Lazy<short[]>> clips = new Dictionary<NexusSound, Lazy<short[]>>();
+        private readonly Dictionary<NexusSound, string> archivosMp3 = new Dictionary<NexusSound, string>();
+        private readonly Dictionary<NexusSound, long> ultimaReproduccion = new Dictionary<NexusSound, long>();
+        private readonly AudioMixer mezclador;
+        private Mp3Player reproductorMp3;
         private bool liberado;
 
         /// <summary>Se dispara al cambiar el volumen o el silencio.</summary>
@@ -80,9 +80,9 @@ namespace Interfaz.Audio
             this.rutaPreferencias = rutaPreferencias;
             preferencias = LeerPreferencias(rutaPreferencias);
 
-            foreach (SonidoNexus sonido in Enum.GetValues<SonidoNexus>())
+            foreach (NexusSound sonido in Enum.GetValues<NexusSound>())
             {
-                SonidoNexus s = sonido;
+                NexusSound s = sonido;
                 string baseRuta = Path.Combine(carpetaAudio, NombreArchivo(s));
                 string wav = baseRuta + ".wav";
                 string mp3 = baseRuta + ".mp3";
@@ -93,7 +93,7 @@ namespace Interfaz.Audio
                 clips[s] = new Lazy<short[]>(() => CargarClip(s, wav));
             }
 
-            mezclador = new MezcladorAudio();
+            mezclador = new AudioMixer();
             AplicarVolumen();
 
             // Precarga en segundo plano para que la primera reproducción no tenga retardo.
@@ -131,7 +131,7 @@ namespace Interfaz.Audio
             }
         }
 
-        public static string NombreArchivo(SonidoNexus sonido)
+        public static string NombreArchivo(NexusSound sonido)
         {
             string nombre = sonido.ToString();
             StringBuilder sb = new StringBuilder(nombre.Length + 4);
@@ -145,19 +145,19 @@ namespace Interfaz.Audio
 
         /// <param name="sonido">Evento a reproducir.</param>
         /// <param name="retardoMs">Retardo opcional para encadenar efectos (solo WAV y sintéticos).</param>
-        public void Reproducir(SonidoNexus sonido, int retardoMs = 0)
+        public void Reproducir(NexusSound sonido, int retardoMs = 0)
         {
             if (liberado || preferencias.Silenciado) return;
 
             // Anti-saturación: ignora repeticiones demasiado seguidas del mismo efecto.
             long ahora = Environment.TickCount64;
-            int intervalo = sonido == SonidoNexus.Paso ? 90 : sonido == SonidoNexus.Hover ? 70 : 35;
+            int intervalo = sonido == NexusSound.Step ? 90 : sonido == NexusSound.Hover ? 70 : 35;
             if (ultimaReproduccion.TryGetValue(sonido, out long anterior) && ahora - anterior < intervalo) return;
             ultimaReproduccion[sonido] = ahora;
 
             if (archivosMp3.TryGetValue(sonido, out string mp3))
             {
-                reproductorMp3 ??= new ReproductorMp3();
+                reproductorMp3 ??= new Mp3Player();
                 reproductorMp3.Reproducir(mp3, VolumenEfectivo);
                 return;
             }
@@ -196,20 +196,20 @@ namespace Interfaz.Audio
             reproductorMp3?.FijarVolumen(VolumenEfectivo);
         }
 
-        private static short[] CargarClip(SonidoNexus sonido, string rutaWav)
+        private static short[] CargarClip(NexusSound sonido, string rutaWav)
         {
             if (File.Exists(rutaWav))
             {
                 try
                 {
-                    return LectorWav.Leer(rutaWav);
+                    return WavReader.Leer(rutaWav);
                 }
                 catch (Exception ex) when (ex is IOException || ex is UnauthorizedAccessException || ex is InvalidDataException)
                 {
                     System.Diagnostics.Debug.WriteLine($"Audio '{rutaWav}' no válido, se usa el sintético: {ex.Message}");
                 }
             }
-            return SintetizadorSfx.Generar(sonido);
+            return SfxSynthesizer.Generar(sonido);
         }
 
         private static Preferencias LeerPreferencias(string ruta)

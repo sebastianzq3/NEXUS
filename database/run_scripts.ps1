@@ -7,8 +7,8 @@
 .PARAMETER ServerInstance
     Nombre o instancia del servidor SQL Server (por defecto: .\SQLEXPRESS).
 .EXAMPLE
-    powershell -ExecutionPolicy Bypass -File .\database\ejecutar_scripts.ps1
-    powershell -ExecutionPolicy Bypass -File .\database\ejecutar_scripts.ps1 -ServerInstance "localhost"
+    powershell -ExecutionPolicy Bypass -File .\database\run_scripts.ps1
+    powershell -ExecutionPolicy Bypass -File .\database\run_scripts.ps1 -ServerInstance "localhost"
 #>
 
 param(
@@ -23,10 +23,10 @@ Write-Host "Directorio scripts: $PSScriptRoot" -ForegroundColor Yellow
 Write-Host ""
 
 $archivosSql = @(
-    "01_CrearBaseDatos.sql",
-    "02_CrearTablasYRelaciones.sql",
-    "03_ProcedimientosAlmacenados.sql",
-    "04_CargaInicialPreguntas.sql"
+    "01_create_database.sql",
+    "02_create_tables.sql",
+    "03_stored_procedures.sql",
+    "04_seed_questions.sql"
 )
 
 $errores = 0

@@ -3,11 +3,11 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Windows.Forms;
-using Interfaz.Audio;
+using Nexus.UI.Audio;
 
-namespace Interfaz
+namespace Nexus.UI
 {
-    public class FrmSplash : Form
+    public class SplashForm : Form
     {
         private readonly System.Windows.Forms.Timer timerAnim;
         private Image logoImg;
@@ -23,7 +23,7 @@ namespace Interfaz
             "Inicializando módulo didáctico C#..."
         };
 
-        public FrmSplash()
+        public SplashForm()
         {
             this.FormBorderStyle = FormBorderStyle.None;
             this.StartPosition = FormStartPosition.CenterScreen;
@@ -188,7 +188,7 @@ namespace Interfaz
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
-            NexusAudioService.Actual.Reproducir(SonidoNexus.Arranque);
+            NexusAudioService.Actual.Reproducir(NexusSound.Startup);
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)

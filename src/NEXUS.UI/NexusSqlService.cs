@@ -4,7 +4,7 @@ using System.Data;
 using System.IO;
 using Microsoft.Data.SqlClient;
 
-namespace Interfaz
+namespace Nexus.UI
 {
     /// <summary>
     /// Capa de Acceso a Datos (DAL) para Microsoft SQL Server.

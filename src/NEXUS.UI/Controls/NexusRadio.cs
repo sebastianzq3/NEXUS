@@ -2,10 +2,10 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using Interfaz.Audio;
-using Interfaz.Graficos;
+using Nexus.UI.Audio;
+using Nexus.UI.Rendering;
 
-namespace Interfaz.Controles
+namespace Nexus.UI.Controls
 {
     /// <summary>Selector excluyente con indicador hexagonal.</summary>
     public class NexusRadio : RadioButton
@@ -23,7 +23,7 @@ namespace Interfaz.Controles
         {
             base.OnMouseEnter(eventargs);
             encima = true;
-            NexusAudioService.Actual.Reproducir(SonidoNexus.Hover);
+            NexusAudioService.Actual.Reproducir(NexusSound.Hover);
             Invalidate();
         }
 
@@ -36,7 +36,7 @@ namespace Interfaz.Controles
 
         protected override void OnClick(EventArgs e)
         {
-            NexusAudioService.Actual.Reproducir(SonidoNexus.Clic);
+            NexusAudioService.Actual.Reproducir(NexusSound.Click);
             base.OnClick(e);
         }
 

@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 
-namespace Interfaz
+namespace Nexus.UI
 {
     public class PreguntaCSharp
     {
@@ -14,14 +14,14 @@ namespace Interfaz
         public string Dificultad { get; set; }
     }
 
-    public class BancoPreguntasCSharp
+    public class CSharpQuestionBank
     {
         private readonly List<PreguntaCSharp> todasLasPreguntas;
         private readonly Queue<PreguntaCSharp> colaBarajada = new Queue<PreguntaCSharp>();
         private readonly Random rnd = new Random();
         private PreguntaCSharp ultimaPregunta = null;
 
-        public BancoPreguntasCSharp()
+        public CSharpQuestionBank()
         {
             todasLasPreguntas = CrearBancoInicial();
             RellenarYBarajarCola();

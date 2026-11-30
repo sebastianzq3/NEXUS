@@ -2,10 +2,10 @@ using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using Interfaz.Audio;
-using Interfaz.Graficos;
+using Nexus.UI.Audio;
+using Nexus.UI.Rendering;
 
-namespace Interfaz.Controles
+namespace Nexus.UI.Controls
 {
     /// <summary>
     /// Reemplazo táctico de <see cref="MessageBox"/> para que ningún aviso use el estilo
@@ -18,12 +18,12 @@ namespace Interfaz.Controles
         private readonly bool exigeRespuesta;
         private bool respondido;
 
-        public static DialogResult Mostrar(string texto, string titulo, MessageBoxButtons botones, MessageBoxIcon icono, SonidoNexus? sonido = null)
+        public static DialogResult Mostrar(string texto, string titulo, MessageBoxButtons botones, MessageBoxIcon icono, NexusSound? sonido = null)
         {
             Form propietario = BuscarPropietario();
             using NexusDialog dialogo = new NexusDialog(texto, titulo, botones, icono);
             dialogo.StartPosition = propietario != null ? FormStartPosition.CenterParent : FormStartPosition.CenterScreen;
-            NexusAudioService.Actual.Reproducir(sonido ?? (icono == MessageBoxIcon.Error ? SonidoNexus.Error : SonidoNexus.ModalAbrir));
+            NexusAudioService.Actual.Reproducir(sonido ?? (icono == MessageBoxIcon.Error ? NexusSound.Error : NexusSound.ModalOpen));
             return dialogo.ShowDialog(propietario);
         }
 

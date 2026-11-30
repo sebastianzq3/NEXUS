@@ -3,23 +3,23 @@ using System.ComponentModel;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Windows.Forms;
-using Interfaz.Audio;
-using Interfaz.Graficos;
+using Nexus.UI.Audio;
+using Nexus.UI.Rendering;
 
-namespace Interfaz.Controles
+namespace Nexus.UI.Controls
 {
     /// <summary>
     /// Control compacto de audio: botón de silencio y barra de volumen.
     /// Se sincroniza con <see cref="NexusAudioService"/>, así que puede haber varias copias.
     /// </summary>
-    public class ControlAudio : Control
+    public class AudioControl : Control
     {
         private readonly NexusButton btnSilencio;
         private readonly BarraVolumen barra;
         private readonly ToolTip ayuda = new ToolTip();
         private bool suscrito;
 
-        public ControlAudio()
+        public AudioControl()
         {
             SetStyle(ControlStyles.Selectable, false);
             TabStop = false;
@@ -29,7 +29,7 @@ namespace Interfaz.Controles
             {
                 NexusAudioService audio = NexusAudioService.Actual;
                 audio.Silenciado = !audio.Silenciado;
-                audio.Reproducir(SonidoNexus.Clic);
+                audio.Reproducir(NexusSound.Click);
                 DevolverFoco();
             };
 
@@ -37,7 +37,7 @@ namespace Interfaz.Controles
             barra.CambioTerminado += (s, e) =>
             {
                 NexusAudioService.Actual.GuardarPreferencias();
-                NexusAudioService.Actual.Reproducir(SonidoNexus.Clic);
+                NexusAudioService.Actual.Reproducir(NexusSound.Click);
                 DevolverFoco();
             };
 

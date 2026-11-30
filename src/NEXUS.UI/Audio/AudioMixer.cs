@@ -4,13 +4,13 @@ using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-namespace Interfaz.Audio
+namespace Nexus.UI.Audio
 {
     /// <summary>
     /// Mezclador PCM estéreo de 16 bits sobre la API waveOut de Windows (winmm.dll).
     /// Trabaja en un hilo propio y permite superponer efectos sin dependencias externas.
     /// </summary>
-    internal sealed class MezcladorAudio : IDisposable
+    internal sealed class AudioMixer : IDisposable
     {
         public const int FrecuenciaMuestreo = 44100;
         public const int Canales = 2;
@@ -87,7 +87,7 @@ namespace Interfaz.Audio
         private volatile float ganancia = 1f;
         private int buferesEnviados;
 
-        public MezcladorAudio()
+        public AudioMixer()
         {
             hilo = new Thread(Bucle)
             {

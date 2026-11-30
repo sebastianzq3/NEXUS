@@ -6,11 +6,11 @@ using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Windows.Forms;
-using Interfaz.Audio;
-using Interfaz.Controles;
-using Interfaz.Graficos;
+using Nexus.UI.Audio;
+using Nexus.UI.Controls;
+using Nexus.UI.Rendering;
 
-namespace Interfaz
+namespace Nexus.UI
 {
     public partial class Form1 : Form
     {
@@ -59,13 +59,13 @@ namespace Interfaz
 
         // --- RECURSOS VISUALES Y AUDIO ---
         private Image logoPerfilesImg = null;
-        private readonly RenderizadorGeometrico renderizador = new RenderizadorGeometrico();
+        private readonly GeometricRenderer renderizador = new GeometricRenderer();
         private float anguloJugador = 0f;   // Orientación visual del cadete (0 = arriba)
         private float anguloObjetivo = 0f;
         private bool modoExploracionAnterior = false; // Detecta cambios Campamento <-> Exploración
 
         // --- MÓDULO DIDÁCTICO C# ---
-        private readonly BancoPreguntasCSharp bancoPreguntas = new BancoPreguntasCSharp();
+        private readonly CSharpQuestionBank bancoPreguntas = new CSharpQuestionBank();
 
         // Objetivo secundario de expedición
         private readonly string[] nombresObj = { "Exterminador (Mata Enemigos)", "Curioso (Visita Eventos)", "Chatarrero (Recoge Restos)" };
@@ -130,7 +130,7 @@ namespace Interfaz
             }
 
             // Selector de audio en la pantalla de perfiles
-            pnlPerfiles.Controls.Add(new ControlAudio { Bounds = new Rectangle(1010, 12, 190, 30) });
+            pnlPerfiles.Controls.Add(new AudioControl { Bounds = new Rectangle(1010, 12, 190, 30) });
 
             // Integrar logo y pie de créditos en pnlPerfiles sin duplicar controles
             if (pnlPerfiles != null && pnlPerfiles.Controls["picLogoNexus"] == null)
@@ -333,15 +333,15 @@ namespace Interfaz
             return btn;
         }
 
-        private DialogResult MostrarModal(Form modal, SonidoNexus apertura = SonidoNexus.ModalAbrir, int retardoMs = 0)
+        private DialogResult MostrarModal(Form modal, NexusSound apertura = NexusSound.ModalOpen, int retardoMs = 0)
         {
             NexusAudioService.Actual.Reproducir(apertura, retardoMs);
             DialogResult resultado = modal.ShowDialog(this);
-            NexusAudioService.Actual.Reproducir(SonidoNexus.ModalCerrar);
+            NexusAudioService.Actual.Reproducir(NexusSound.ModalClose);
             return resultado;
         }
 
-        private static void Sonar(SonidoNexus sonido, int retardoMs = 0)
+        private static void Sonar(NexusSound sonido, int retardoMs = 0)
             => NexusAudioService.Actual.Reproducir(sonido, retardoMs);
 
         // =====================================================================
@@ -407,7 +407,7 @@ namespace Interfaz
                 {
                     NexusDialog.Mostrar(
                         $"No se pudo establecer conexión con Microsoft SQL Server.\n\nDetalle técnico:\n{msg}\n\n" +
-                        "Verifica que el servicio SQL Server esté activo o ejecuta el script 'database/ejecutar_scripts.ps1' para desplegar NexusDB.",
+                        "Verifica que el servicio SQL Server esté activo o ejecuta el script 'database/run_scripts.ps1' para desplegar NexusDB.",
                         "CONEXIÓN SQL SERVER",
                         MessageBoxButtons.OK,
                         MessageBoxIcon.Warning
@@ -734,7 +734,7 @@ namespace Interfaz
 
             txtNuevoNombre.Clear();
             EntrarAlSimulador($"[ACCESO CONCEDIDO]: Bienvenido, Explorador {cadete.Nombre} ({cadete.Edad} años). Anclaje establecido en {realidadAsignada.Nombre} (Persistencia: {modoActualPersistencia}).");
-            Sonar(SonidoNexus.Guardado, 150);
+            Sonar(NexusSound.Save, 150);
         }
 
         private void BtnPurgarPerfil_Click(object sender, EventArgs e)
@@ -772,7 +772,7 @@ namespace Interfaz
 
         private void GuardarConSonido(int retardoMs = 0)
         {
-            if (GuardarJuego()) Sonar(SonidoNexus.Guardado, retardoMs);
+            if (GuardarJuego()) Sonar(NexusSound.Save, retardoMs);
         }
 
         private bool GuardarJuego()
@@ -935,16 +935,16 @@ namespace Interfaz
                 destino = opcionesRnd[new Random().Next(opcionesRnd.Length)];
                 realidadAsignada.MapaLocal[ny, nx] = destino;
                 GenerarEfectoCelda(nx, ny, Color.Gold, NombreElemento(destino).ToUpper(), 14);
-                Sonar(SonidoNexus.Evento);
+                Sonar(NexusSound.Event);
                 AgregarLog($"¡El evento sorpresa resultó ser: {NombreElemento(destino)}!", Color.Gold);
                 if (tipoObj == 1 && !objCompletado) progresoObj++;
             }
 
             anguloObjetivo = nx > px ? 90f : nx < px ? 270f : ny > py ? 180f : 0f;
 
-            if (RenderizadorGeometrico.EsMuro(destino))
+            if (GeometricRenderer.EsMuro(destino))
             {
-                Sonar(SonidoNexus.Error);
+                Sonar(NexusSound.Error);
                 AgregarLog("El vacío cuántico es denso. No puedes avanzar por ahí.", Color.LightCoral);
                 return;
             }
@@ -952,7 +952,7 @@ namespace Interfaz
             px = nx;
             py = ny;
             contadorPasos++;
-            Sonar(SonidoNexus.Paso);
+            Sonar(NexusSound.Step);
 
             if (contadorPasos >= 3)
             {
@@ -975,7 +975,7 @@ namespace Interfaz
             if (destino == 'Φ')
             {
                 realidadAsignada.MapaLocal[py, px] = '·';
-                Sonar(SonidoNexus.RecogerNucleo);
+                Sonar(NexusSound.PickupCore);
                 AgregarLog("Núcleo de Energía detectado. Iniciando filtro de seguridad C#...", Color.SpringGreen);
                 ActualizarHUD();
                 canvasMapa.Invalidate();
@@ -987,7 +987,7 @@ namespace Interfaz
                 cadete.Vida += cura;
                 realidadAsignada.MapaLocal[py, px] = '·';
                 GenerarEfectoCelda(px, py, Color.SpringGreen, $"+{cura} HP", 14);
-                Sonar(SonidoNexus.RecogerSalud);
+                Sonar(NexusSound.PickupHealth);
                 AgregarLog($"Regeneración biológica aplicada (+{cura} Vida).", Color.SpringGreen);
             }
             else if (destino == '▤')
@@ -995,7 +995,7 @@ namespace Interfaz
                 cadete.Restos++;
                 realidadAsignada.MapaLocal[py, px] = '·';
                 GenerarEfectoCelda(px, py, Color.Orange, "+1 RESTOS", 12);
-                Sonar(SonidoNexus.RecogerRestos);
+                Sonar(NexusSound.PickupScrap);
                 AgregarLog("Has recolectado Restos Tecnológicos (+1).", Color.Orange);
                 if (tipoObj == 2 && !objCompletado) progresoObj++;
             }
@@ -1027,7 +1027,7 @@ namespace Interfaz
                 objCompletado = true;
                 cadete.Experiencia += 75;
                 GenerarEfectoCelda(px, py, Color.Gold, "+75 EXP", 18);
-                Sonar(SonidoNexus.RecogerFragmento, 150);
+                Sonar(NexusSound.PickupFragment, 150);
                 AgregarLog("¡OBJETIVO EXTRA DE EXPEDICIÓN COMPLETADO! (+75 EXP).", Color.SpringGreen);
             }
 
@@ -1106,7 +1106,7 @@ namespace Interfaz
                     RectangleF rect = new RectangleF(x * cellW, y * cellH, cellW, cellH);
                     char tile = realidadAsignada.MapaLocal[y, x];
 
-                    if (RenderizadorGeometrico.EsMuro(tile))
+                    if (GeometricRenderer.EsMuro(tile))
                     {
                         renderizador.DibujarCasilla(g, tile, rect, contexto);
                         continue;
@@ -1123,7 +1123,7 @@ namespace Interfaz
                 for (int x = 0; x < cols; x++)
                 {
                     char tile = realidadAsignada.MapaLocal[y, x];
-                    if (tile == '·' || RenderizadorGeometrico.EsMuro(tile)) continue;
+                    if (tile == '·' || GeometricRenderer.EsMuro(tile)) continue;
 
                     int distancia = Math.Abs(x - px) + Math.Abs(y - py);
                     contexto.Cercania = enExpedicion ? Math.Clamp(1f - (distancia - 1) / 7f, 0f, 1f) : 0f;
@@ -1304,7 +1304,7 @@ namespace Interfaz
                 {
                     int dmg = cadete.DañoBase;
                     enemigo.Vida -= dmg;
-                    Sonar(SonidoNexus.AtaqueLigero);
+                    Sonar(NexusSound.LightAttack);
                     msj = $"Ejecutas un ataque ligero causando {dmg} de daño.";
                 }
                 else if (cmd == "2")
@@ -1315,19 +1315,19 @@ namespace Interfaz
                         int dmg = (int)(cadete.DañoBase * 2.5);
                         enemigo.Vida -= dmg;
                         golpePesado = true;
-                        Sonar(SonidoNexus.AtaquePesado);
+                        Sonar(NexusSound.HeavyAttack);
                         msj = $"¡Golpe pesado y contundente causando {dmg} de daño!";
                     }
                     else
                     {
-                        Sonar(SonidoNexus.Error);
+                        Sonar(NexusSound.Error);
                         msj = "Sin energía para ataque pesado. Pierdes el turno.";
                     }
                 }
                 else if (cmd == "3")
                 {
                     bloqueoActivo = true;
-                    Sonar(SonidoNexus.Bloqueo);
+                    Sonar(NexusSound.Block);
                     msj = "Levantas tu guardia, preparándote para el impacto.";
                 }
                 else if (cmd == "4")
@@ -1337,20 +1337,20 @@ namespace Interfaz
                         cadete.Energia--;
                         if (new Random().Next(0, 100) < enemigo.ProbabilidadEscape)
                         {
-                            Sonar(SonidoNexus.Huida);
+                            Sonar(NexusSound.Escape);
                             AgregarLog($"Lograste escapar del {enemigo.Nombre}.", Color.Gold);
                             frmCombate.Close();
                             return;
                         }
                         else
                         {
-                            Sonar(SonidoNexus.Error);
+                            Sonar(NexusSound.Error);
                             msj = "Intentaste escapar, pero el enemigo te acorraló.";
                         }
                     }
                     else
                     {
-                        Sonar(SonidoNexus.Error);
+                        Sonar(NexusSound.Error);
                         msj = "Sin energía suficiente para escapar.";
                     }
                 }
@@ -1363,7 +1363,7 @@ namespace Interfaz
                     RefrescarBarrasCombate();
                     GenerarEfectoCelda(enemX, enemY, Color.SpringGreen, "+1 FRAG", 18);
                     AgregarLog($"¡{enemigo.Nombre} eliminado! Has ganado +1 Fragmento de Realidad.", Color.SpringGreen);
-                    NexusDialog.Mostrar($"¡El {enemigo.Nombre} colapsa!\nHas ganado +1 Fragmento de Realidad.", "VICTORIA TÁCTICA", MessageBoxButtons.OK, MessageBoxIcon.Information, SonidoNexus.Victoria);
+                    NexusDialog.Mostrar($"¡El {enemigo.Nombre} colapsa!\nHas ganado +1 Fragmento de Realidad.", "VICTORIA TÁCTICA", MessageBoxButtons.OK, MessageBoxIcon.Information, NexusSound.Victory);
                     frmCombate.Close();
                     return;
                 }
@@ -1371,7 +1371,7 @@ namespace Interfaz
                 if (turnoEnemigo)
                 {
                     int dmgRecibido = enemigo.DañoBase;
-                    Sonar(SonidoNexus.Impacto, 260);
+                    Sonar(NexusSound.Hit, 260);
                     if (bloqueoActivo)
                     {
                         dmgRecibido /= 2;
@@ -1396,7 +1396,7 @@ namespace Interfaz
 
                 if (cadete.Vida <= 0)
                 {
-                    NexusDialog.Mostrar("¡TUS SIGNOS VITALES HAN COLAPSADO!\nConexión neuronal terminada.", "GAME OVER", MessageBoxButtons.OK, MessageBoxIcon.Error, SonidoNexus.Derrota);
+                    NexusDialog.Mostrar("¡TUS SIGNOS VITALES HAN COLAPSADO!\nConexión neuronal terminada.", "GAME OVER", MessageBoxButtons.OK, MessageBoxIcon.Error, NexusSound.Defeat);
                     cadete.Vida = cadete.VidaMax;
                     cadete.Energia = cadete.EnergiaMax;
                     enExpedicion = false;
@@ -1556,7 +1556,7 @@ namespace Interfaz
                     _ => pistasSilencio[rndP.Next(pistasSilencio.Length)]
                 };
                 cadete.Observaciones.Add(pistaSel);
-                Sonar(SonidoNexus.RecogerFragmento);
+                Sonar(NexusSound.PickupFragment);
                 canvasMapa.Invalidate();
                 AgregarLog($"Nueva pista sintetizada: \"{pistaSel}\"", Color.Gold);
                 RecargarListasInventario(lstObjetos.SelectedIndex);
@@ -1578,7 +1578,7 @@ namespace Interfaz
                 cadete.Restos -= 3;
                 Objeto nuevo = new Objeto();
                 cadete.RecogerObjeto(nuevo);
-                Sonar(SonidoNexus.RecogerRestos);
+                Sonar(NexusSound.PickupScrap);
                 AgregarLog($"Objeto ensamblado: {nuevo.Nombre} (Contrarresta {nuevo.Contrarresta}).", Color.SpringGreen);
                 RecargarListasInventario(cadete.Inventario.Count - 1);
                 ActualizarHUD();
@@ -1623,7 +1623,7 @@ namespace Interfaz
                     realidadAsignada.MapaLocal[py, px] = '·';
                     GenerarEfectoCelda(px, py, Color.Magenta, "+30% EST", 20);
                     AgregarLog($"[ÉXITO]: '{objUsado.Nombre}' resonó con la anomalía. Fisura sellada (+30% Estabilidad).", Color.SpringGreen);
-                    NexusDialog.Mostrar($"[ÉXITO]: La frecuencia de '{objUsado.Nombre}' resuena perfectamente.\nLa fisura cuántica se cierra (+30% Estabilidad).", "FISURA SELLADA", MessageBoxButtons.OK, MessageBoxIcon.Information, SonidoNexus.RecogerFragmento);
+                    NexusDialog.Mostrar($"[ÉXITO]: La frecuencia de '{objUsado.Nombre}' resuena perfectamente.\nLa fisura cuántica se cierra (+30% Estabilidad).", "FISURA SELLADA", MessageBoxButtons.OK, MessageBoxIcon.Information, NexusSound.PickupFragment);
                 }
                 else
                 {
@@ -1792,9 +1792,9 @@ namespace Interfaz
                         botonesOpciones[i].Resultado = EstadoResultado.Incorrecto;
                 }
 
-                Sonar(acerto ? SonidoNexus.TriviaCorrecta
-                    : porTiempoAgotado ? SonidoNexus.TriviaTiempo
-                    : SonidoNexus.TriviaIncorrecta);
+                Sonar(acerto ? NexusSound.TriviaCorrect
+                    : porTiempoAgotado ? NexusSound.TriviaTimeout
+                    : NexusSound.TriviaWrong);
 
                 string encabezadoResultado;
                 if (acerto)
@@ -1871,7 +1871,7 @@ namespace Interfaz
             frmTrivia.Controls.Add(btnContinuar);
 
             timerTrivia.Start();
-            MostrarModal(frmTrivia, SonidoNexus.TriviaInicio, desdeCasillaMapa ? 300 : 0);
+            MostrarModal(frmTrivia, NexusSound.TriviaStart, desdeCasillaMapa ? 300 : 0);
 
             VerificarTurnoIris();
             ActualizarHUD();
@@ -1930,7 +1930,7 @@ namespace Interfaz
                     cadete.PuntosProficiencia -= c;
                     cadete.UpgradesInv++;
                     cadete.CapacidadInventario++;
-                    Sonar(SonidoNexus.RecogerFragmento, 90);
+                    Sonar(NexusSound.PickupFragment, 90);
                     AgregarLog($"Mejora adquirida: Capacidad de Mochila aumentada a {cadete.CapacidadInventario}.", Color.SpringGreen);
                     ActualizarTextosTienda();
                     ActualizarHUD();
@@ -1947,7 +1947,7 @@ namespace Interfaz
                     cadete.UpgradesVida++;
                     cadete.VidaMax += 20;
                     cadete.Vida += 20;
-                    Sonar(SonidoNexus.RecogerFragmento, 90);
+                    Sonar(NexusSound.PickupFragment, 90);
                     AgregarLog($"Mejora adquirida: Vida Máxima aumentada a {cadete.VidaMax}.", Color.SpringGreen);
                     ActualizarTextosTienda();
                     ActualizarHUD();
@@ -1964,7 +1964,7 @@ namespace Interfaz
                     cadete.UpgradesEnergia++;
                     cadete.EnergiaMax += 2;
                     cadete.Energia += 2;
-                    Sonar(SonidoNexus.RecogerFragmento, 90);
+                    Sonar(NexusSound.PickupFragment, 90);
                     AgregarLog($"Mejora adquirida: Energía Máxima aumentada a {cadete.EnergiaMax}.", Color.SpringGreen);
                     ActualizarTextosTienda();
                     ActualizarHUD();
@@ -2022,7 +2022,7 @@ namespace Interfaz
             AtlasRealidades.GenerarAtlas();
             AtlasRealidades.ActualizarAtlas();
 
-            using RenderizadorGeometrico dibujoAtlas = new RenderizadorGeometrico();
+            using GeometricRenderer dibujoAtlas = new GeometricRenderer();
 
             using Form frmAtlas = new Form
             {
@@ -2165,7 +2165,7 @@ namespace Interfaz
 
             AgregarLog($"¡MATRIZ '{anterior}' ESTABILIZADA Y EXTRAÍDA! (+100 EXP). Nueva realidad asignada: {realidadAsignada.Nombre}.", Color.SpringGreen);
             NexusDialog.Mostrar($"¡Matriz '{anterior}' estabilizada con éxito!\n+100 EXP otorgados.\n\nSincronizando nueva realidad en Campamento: {realidadAsignada.Nombre}",
-                "EXTRACCIÓN MULTIVERSAL EXITOSA", MessageBoxButtons.OK, MessageBoxIcon.Information, SonidoNexus.Extraccion);
+                "EXTRACCIÓN MULTIVERSAL EXITOSA", MessageBoxButtons.OK, MessageBoxIcon.Information, NexusSound.Extraction);
             this.Focus();
         }
 
@@ -2179,7 +2179,7 @@ namespace Interfaz
             if (!string.IsNullOrEmpty(alertaSombra))
             {
                 AgregarLog(alertaSombra, Color.Gold);
-                Sonar(SonidoNexus.AlertaIris);
+                Sonar(NexusSound.IrisAlert);
             }
 
             ActualizarHUD();
@@ -2211,7 +2211,7 @@ namespace Interfaz
                 "SISTEMA COMPROMETIDO // INVASIÓN DE I.R.I.S.",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Error,
-                SonidoNexus.AlertaIris);
+                NexusSound.IrisAlert);
 
             if (res == DialogResult.Yes)
             {
@@ -2229,7 +2229,7 @@ namespace Interfaz
             else
             {
                 NexusDialog.Mostrar($"{irisActual.NombreFragmento}: \"ENTONCES DESAPARECE EN LA NADA.\"\n\n[SISTEMA NEXUS]: Conexión cortada remotamente.",
-                    "SIMULACIÓN ABORTADA", MessageBoxButtons.OK, MessageBoxIcon.Stop, SonidoNexus.Derrota);
+                    "SIMULACIÓN ABORTADA", MessageBoxButtons.OK, MessageBoxIcon.Stop, NexusSound.Defeat);
                 mostrandoDialogoIris = false;
                 enExpedicion = false;
                 DesconectarYVolverAPerfiles();
@@ -2308,7 +2308,7 @@ namespace Interfaz
             if (enExpedicion != modoExploracionAnterior)
             {
                 modoExploracionAnterior = enExpedicion;
-                Sonar(enExpedicion ? SonidoNexus.ModoExploracion : SonidoNexus.ModoCampamento);
+                Sonar(enExpedicion ? NexusSound.ExplorationMode : NexusSound.CampMode);
             }
         }
 
