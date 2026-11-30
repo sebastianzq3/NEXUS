@@ -9,7 +9,7 @@
 
 **NEXUS** es un videojuego RPG táctico de supervivencia y plataforma didáctica desarrollado en **C# (.NET 10 / Windows Forms)** por **Sebastián Zubieta Quiroga** para la asignatura de **Programación II (Ingeniería de Sistemas — UNIFRANZ)**.
 
-![Exploración táctica en NEXUS](docs/evidencias/screenshots/04-exploration.png)
+![Exploración táctica en NEXUS](docs/evidence/screenshots/04-exploration.png)
 
 ---
 
@@ -39,11 +39,11 @@ NEXUS conserva el progreso del explorador mediante una **arquitectura de persist
 
 | Perfiles | Combate |
 | :---: | :---: |
-| ![Perfiles](docs/evidencias/screenshots/02-profiles.png) | ![Combate](docs/evidencias/screenshots/06-combat.png) |
+| ![Perfiles](docs/evidence/screenshots/02-profiles.png) | ![Combate](docs/evidence/screenshots/06-combat.png) |
 | **Trivia de C#** | **Atlas de Realidades** |
-| ![Trivia](docs/evidencias/screenshots/08-quiz-result.png) | ![Atlas](docs/evidencias/screenshots/11-atlas.png) |
+| ![Trivia](docs/evidence/screenshots/08-quiz-result.png) | ![Atlas](docs/evidence/screenshots/11-atlas.png) |
 
-Más capturas en [docs/evidencias/ui-wireframes.md](docs/evidencias/ui-wireframes.md).
+Más capturas en [docs/evidence/ui-wireframes.md](docs/evidence/ui-wireframes.md).
 
 ---
 
@@ -85,7 +85,7 @@ Detalle en [docs/current-architecture.md](docs/current-architecture.md).
  ┃ ┣ 📜 05_full_deployment.sql      # Despliegue todo en uno
  ┃ ┗ 📜 run_scripts.ps1             # Ejecuta 01 a 04
  ┣ 📂 docs/
- ┃ ┣ 📂 evidencias/                  # Capturas del juego y del instalador
+ ┃ ┣ 📂 evidence/                   # Capturas del juego y del instalador
  ┃ ┣ 📜 technical-analysis.md       # Alternativas evaluadas y verificación
  ┃ ┣ 📜 current-architecture.md     # Arquitectura vigente
  ┃ ┣ 📜 proposed-architecture.md    # Evolución por capas

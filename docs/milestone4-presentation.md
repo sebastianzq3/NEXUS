@@ -384,7 +384,7 @@ SELECT FK_JugadorId, NombreObjeto, UsosRestantes FROM dbo.T_Inventarios;
 ```
 
 ### 🖥️ Pantalla de selección de persistencia
-![Pantalla de perfiles](evidencias/screenshots/02-profiles.png)
+![Pantalla de perfiles](evidence/screenshots/02-profiles.png)
 
 ### ✅ 3. Ejemplo de salida esperada
 ```text

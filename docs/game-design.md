@@ -26,7 +26,7 @@ El mapa se muestra bajo un velo con un aviso. Acciones disponibles:
 - Cada 3 pasos se descuenta 1 de Energía; al llegar a 0 se vuelve al campamento.
 - **Volver al campamento [ESPACIO]** solo se habilita sobre la Base o un Campamento temporal. El botón se resalta en verde y el cadete muestra un marco giratorio.
 
-![Retorno disponible](evidencias/screenshots/05-return-available.png)
+![Retorno disponible](evidence/screenshots/05-return-available.png)
 
 ---
 
@@ -98,11 +98,11 @@ La victoria otorga 1 Fragmento. Si la vida llega a 0, se restauran vida y energ�
 
 | Pantalla | Contenido | Captura |
 | :--- | :--- | :--- |
-| Carga | Logo, barra animada y créditos | [ver](evidencias/screenshots/01-splash.png) |
-| Perfiles | Tabla, registro, acciones, persistencia y audio | [ver](evidencias/screenshots/02-profiles.png) |
-| Campamento | HUD, mapa congelado y panel táctico | [ver](evidencias/screenshots/03-camp.png) |
-| Exploración | Mapa activo, leyenda y telemetría | [ver](evidencias/screenshots/04-exploration.png) |
-| Modales | Combate, trivia, inventario, tienda, Atlas, manual y avisos | [ver todas](evidencias/ui-wireframes.md) |
+| Carga | Logo, barra animada y créditos | [ver](evidence/screenshots/01-splash.png) |
+| Perfiles | Tabla, registro, acciones, persistencia y audio | [ver](evidence/screenshots/02-profiles.png) |
+| Campamento | HUD, mapa congelado y panel táctico | [ver](evidence/screenshots/03-camp.png) |
+| Exploración | Mapa activo, leyenda y telemetría | [ver](evidence/screenshots/04-exploration.png) |
+| Modales | Combate, trivia, inventario, tienda, Atlas, manual y avisos | [ver todas](evidence/ui-wireframes.md) |
 
 ---
 
