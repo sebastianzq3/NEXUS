@@ -61,3 +61,6 @@
 #*.PDF   diff=astextplain
 #*.rtf   diff=astextplain
 #*.RTF   diff=astextplain
+
+# Los scripts de Linux deben conservar saltos de línea LF
+*.sh text eol=lf

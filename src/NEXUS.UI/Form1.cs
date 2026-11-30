@@ -1,11 +1,12 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
-using System.Text.Json;
-using System.Text.Json.Serialization;
+using System.Linq;
 using System.Windows.Forms;
+using Nexus.Core;
+using Nexus.Core.Persistence;
 using Nexus.UI.Audio;
 using Nexus.UI.Controls;
 using Nexus.UI.Rendering;
@@ -14,13 +15,11 @@ namespace Nexus.UI
 {
     public partial class Form1 : Form
     {
-        // --- ESTADO GLOBAL DE LA SESIÓN ---
-        private readonly string directorioSaves = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "NEXUS",
-            "Saves");
-
-        private List<(string Ruta, DatosPartida Datos)> perfilesCargados = new List<(string, DatosPartida)>();
+        // --- PERSISTENCIA ---
+        private readonly JsonGameRepository repositorioJson = new JsonGameRepository(NexusPaths.Partidas);
+        private readonly SaveCoordinator guardador = new SaveCoordinator(NexusPaths.Pendientes);
+        private SqlGameRepository repositorioSql;
+        private List<ResumenPerfil> perfiles = new List<ResumenPerfil>();
 
         // Alternativa de Persistencia: JSON Local o SQL Server Relacional
         public enum ModoPersistencia
@@ -30,22 +29,23 @@ namespace Nexus.UI
         }
 
         private ModoPersistencia modoActualPersistencia = ModoPersistencia.JsonLocal;
-        private string cadenaConexionSql = NexusSqlService.ObtenerCadenaConexion();
+        private string cadenaConexionSql = ConnectionSettings.Obtener();
 
-        private Usuario cadete = null;
-        private Realidad realidadAsignada = null;
-        private string rutaGuardadoActual = "";
+        // --- PARTIDA EN CURSO (null en la pantalla de perfiles) ---
+        private DatosPartida partida;
+        private IGameRepository repositorioSesion;
+        private Usuario cadete => partida?.Jugador;
+        private Realidad realidadAsignada => partida?.RealidadActual;
 
         private Queue<EntidadIris> enjambreIris = new Queue<EntidadIris>();
         private EntidadIris irisActual = null;
         private bool parpadeoAlerta = false;
         private bool mostrandoDialogoIris = false;
 
-        // --- ESTADO DE LA EXPEDICIÓN ACTUAL (MAPA 40x20) ---
-        private bool enExpedicion = false;
-        private int px = 0;
-        private int py = 0;
-        private int contadorPasos = 0;
+        // --- ESTADO DE LA EXPEDICIÓN ACTUAL (MAPA 40x20), guardado con la partida ---
+        private bool enExpedicion => partida?.Expedicion.Activa == true;
+        private int px => partida.Expedicion.X;
+        private int py => partida.Expedicion.Y;
 
         // --- ANIMACIÓN EN TIEMPO REAL (~30 FPS), PARTÍCULAS Y TEXTOS FLOTANTES ---
         private System.Windows.Forms.Timer timerAnimacion;
@@ -71,12 +71,8 @@ namespace Nexus.UI
         // --- MÓDULO DIDÁCTICO C# ---
         private readonly CSharpQuestionBank bancoPreguntas = new CSharpQuestionBank();
 
-        // Objetivo secundario de expedición
+        // Objetivo secundario de expedición (en el orden de ObjetivoExpedicion)
         private readonly string[] nombresObj = { "Exterminador (Mata Enemigos)", "Curioso (Visita Eventos)", "Chatarrero (Recoge Restos)" };
-        private int tipoObj = 0;
-        private int metaObj = 3;
-        private int progresoObj = 0;
-        private bool objCompletado = false;
 
         private class Particula
         {
@@ -287,6 +283,7 @@ namespace Nexus.UI
             this.btnProbarSql.Click += BtnProbarSql_Click;
             this.btnConfigSql.Click += BtnConfigSql_Click;
             this.btnMigrarJsonASql.Click += BtnMigrarJsonASql_Click;
+            this.btnAdminPreguntas.Click += BtnAdminPreguntas_Click;
 
             // Eventos de Comandos del Panel Táctico
             this.btnExtraerSector.Click += (s, e) => IntentarVolverAlCampamento();
@@ -307,16 +304,6 @@ namespace Nexus.UI
             // Timer de I.R.I.S. y cierre limpio
             this.timerIris.Tick += TimerIris_Tick;
             this.FormClosing += Form1_FormClosing;
-        }
-
-        private void Form1_FormClosing(object sender, FormClosingEventArgs e)
-        {
-            timerAnimacion?.Stop();
-            timerAnimacion?.Dispose();
-            timerIris?.Stop();
-            GuardarJuego();
-            logoPerfilesImg?.Dispose();
-            renderizador.Dispose();
         }
 
         private NexusButton CrearBotonInteractivo(string texto, Rectangle bounds, Color colorFondo)
@@ -341,507 +328,6 @@ namespace Nexus.UI
             => NexusAudioService.Actual.Reproducir(sonido, retardoMs);
 
         // =====================================================================
-        // 1. GESTIÓN DE PERFILES Y GUARDADO MULTI-SLOT (JSON EN %LocalAppData%)
-        // =====================================================================
-        private void InicializarSistemaPerfiles()
-        {
-            if (!Directory.Exists(directorioSaves))
-                Directory.CreateDirectory(directorioSaves);
-
-            MigrarSavesLocalesSiExisten();
-
-            dgvPerfiles.Columns.Clear();
-            dgvPerfiles.Columns.Add("ColNombre", "DESIGNACIÓN (CADETE)");
-            dgvPerfiles.Columns.Add("ColEdad", "EDAD");
-            dgvPerfiles.Columns.Add("ColNivel", "NIVEL");
-            dgvPerfiles.Columns.Add("ColVida", "VIDA");
-            dgvPerfiles.Columns.Add("ColEnergia", "ENERGÍA");
-            dgvPerfiles.Columns.Add("ColRealidad", "SECTOR ACTUAL");
-            dgvPerfiles.Columns.Add("ColEstabilidad", "ESTABILIDAD");
-
-            // Reparto de anchos para que cabeceras y sectores se lean completos
-            int[] pesos = { 190, 80, 120, 85, 90, 210, 125 };
-            for (int i = 0; i < pesos.Length; i++)
-                dgvPerfiles.Columns[i].FillWeight = pesos[i];
-
-            RefrescarTablaPerfiles();
-        }
-
-        private void MigrarSavesLocalesSiExisten()
-        {
-            string[] posiblesOrigenes =
-            {
-                Path.Combine(AppContext.BaseDirectory, "Saves"),
-                Path.Combine(Directory.GetCurrentDirectory(), "Saves")
-            };
-
-            foreach (string origen in posiblesOrigenes)
-            {
-                try
-                {
-                    if (!Directory.Exists(origen)) continue;
-                    if (string.Equals(Path.GetFullPath(origen), Path.GetFullPath(directorioSaves), StringComparison.OrdinalIgnoreCase))
-                        continue;
-
-                    foreach (string archivo in Directory.GetFiles(origen, "*.json"))
-                    {
-                        string destino = Path.Combine(directorioSaves, Path.GetFileName(archivo));
-                        if (!File.Exists(destino))
-                            File.Copy(archivo, destino);
-                    }
-                }
-                catch { }
-            }
-        }
-
-        private void CambiarModoPersistencia(ModoPersistencia nuevoModo)
-        {
-            if (nuevoModo == ModoPersistencia.SqlServer)
-            {
-                bool ok = NexusSqlService.ProbarConexion(cadenaConexionSql, out string msg);
-                if (!ok)
-                {
-                    NexusDialog.Mostrar(
-                        $"No se pudo establecer conexión con Microsoft SQL Server.\n\nDetalle técnico:\n{msg}\n\n" +
-                        "Verifica que el servicio SQL Server esté activo o ejecuta el script 'database/run_scripts.ps1' para desplegar NexusDB.",
-                        "CONEXIÓN SQL SERVER",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Warning
-                    );
-                    rbPersistenciaJson.Checked = true;
-                    return;
-                }
-
-                modoActualPersistencia = ModoPersistencia.SqlServer;
-                lblEstadoSql.Text = "ESTADO: SQL Server Activo | Conectado a NexusDB (Persistencia Relacional ACID)";
-                lblEstadoSql.ForeColor = Color.SpringGreen;
-
-                // Cargar preguntas desde base de datos si están disponibles
-                try
-                {
-                    var preguntasSql = NexusSqlService.CargarPreguntasDesdeSql(cadenaConexionSql);
-                    if (preguntasSql.Count > 0)
-                        bancoPreguntas.CargarPreguntasDesdeLista(preguntasSql);
-                }
-                catch { }
-            }
-            else
-            {
-                modoActualPersistencia = ModoPersistencia.JsonLocal;
-                lblEstadoSql.Text = "ESTADO: Modo JSON Activo (%LocalAppData%\\NEXUS\\Saves)";
-                lblEstadoSql.ForeColor = Color.Cyan;
-            }
-
-            RefrescarTablaPerfiles();
-        }
-
-        private void BtnProbarSql_Click(object sender, EventArgs e)
-        {
-            Cursor = Cursors.WaitCursor;
-            try
-            {
-                bool ok = NexusSqlService.ProbarConexion(cadenaConexionSql, out string msg);
-                if (ok)
-                {
-                    NexusDialog.Mostrar(
-                        $"Conexión exitosa a Microsoft SQL Server.\n\nCadena: {cadenaConexionSql}\nRespuesta: {msg}",
-                        "VERIFICACIÓN DE CONEXIÓN SQL",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Information
-                    );
-                }
-                else
-                {
-                    NexusDialog.Mostrar(
-                        $"No se pudo conectar a SQL Server.\n\nDetalle:\n{msg}\n\nCadena actual: {cadenaConexionSql}",
-                        "ERROR DE CONEXIÓN SQL",
-                        MessageBoxButtons.OK,
-                        MessageBoxIcon.Error
-                    );
-                }
-            }
-            finally
-            {
-                Cursor = Cursors.Default;
-            }
-        }
-
-        private void BtnConfigSql_Click(object sender, EventArgs e)
-        {
-            using NexusForm frmConfig = new NexusForm
-            {
-                Text = "CONFIGURACIÓN DE CONEXIÓN SQL SERVER",
-                AreaContenido = new Size(604, 201),
-                BackColor = Color.FromArgb(20, 24, 32),
-                ForeColor = Color.White
-            };
-
-            Label lbl = new Label
-            {
-                Text = "Cadena de conexión ADO.NET para Microsoft SQL Server:",
-                Bounds = new Rectangle(20, 15, 560, 25),
-                ForeColor = Color.Cyan,
-                Font = new Font("Consolas", 9.5F, FontStyle.Bold)
-            };
-
-            TextBox txtCadena = new TextBox
-            {
-                Text = cadenaConexionSql,
-                Bounds = new Rectangle(20, 45, 560, 28),
-                BackColor = Color.FromArgb(30, 36, 48),
-                ForeColor = Color.SpringGreen,
-                Font = new Font("Consolas", 9.5F)
-            };
-
-            NexusButton btnDefecto = CrearBotonInteractivo("RESTAURAR DEFECTO", new Rectangle(20, 95, 170, 35), Color.FromArgb(50, 60, 75));
-            btnDefecto.Click += (s, ev) => txtCadena.Text = NexusSqlService.CadenaPorDefecto;
-
-            NexusButton btnGuardar = CrearBotonInteractivo("GUARDAR Y APLICAR", new Rectangle(390, 95, 190, 35), Color.FromArgb(0, 160, 110));
-            btnGuardar.Click += (s, ev) =>
-            {
-                if (string.IsNullOrWhiteSpace(txtCadena.Text))
-                {
-                    NexusDialog.Mostrar("La cadena de conexión no puede estar vacía.", "ADVERTENCIA", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    return;
-                }
-                cadenaConexionSql = txtCadena.Text.Trim();
-                NexusSqlService.GuardarCadenaConexion(cadenaConexionSql);
-                lblDetalleMotor.Text = $"Conexión objetivo: {cadenaConexionSql}";
-                frmConfig.DialogResult = DialogResult.OK;
-                frmConfig.Close();
-            };
-
-            frmConfig.Contenido.Controls.AddRange(new Control[] { lbl, txtCadena, btnDefecto, btnGuardar });
-            if (MostrarModal(frmConfig) == DialogResult.OK)
-            {
-                if (modoActualPersistencia == ModoPersistencia.SqlServer)
-                    RefrescarTablaPerfiles();
-            }
-        }
-
-        private void BtnMigrarJsonASql_Click(object sender, EventArgs e)
-        {
-            Cursor = Cursors.WaitCursor;
-            try
-            {
-                bool ok = NexusSqlService.ProbarConexion(cadenaConexionSql, out string msg);
-                if (!ok)
-                {
-                    NexusDialog.Mostrar($"No se puede migrar: SQL Server no está disponible.\nDetalle: {msg}", "ERROR SQL", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    return;
-                }
-
-                string[] archivos = Directory.GetFiles(directorioSaves, "*.json");
-                if (archivos.Length == 0)
-                {
-                    NexusDialog.Mostrar("No se encontraron archivos JSON de guardado en el almacenamiento local.", "MIGRACIÓN", MessageBoxButtons.OK, MessageBoxIcon.Information);
-                    return;
-                }
-
-                int migrados = 0;
-                int errores = 0;
-                foreach (string arch in archivos)
-                {
-                    try
-                    {
-                        string json = File.ReadAllText(arch);
-                        DatosPartida dp = JsonSerializer.Deserialize<DatosPartida>(json);
-                        if (dp != null && dp.Jugador != null && dp.RealidadActual != null)
-                        {
-                            dp.RealidadActual.InicializarMapaSiNoExiste();
-                            NexusSqlService.GuardarPartidaCompleta(cadenaConexionSql, dp.Jugador, dp.RealidadActual);
-                            migrados++;
-                        }
-                    }
-                    catch
-                    {
-                        errores++;
-                    }
-                }
-
-                NexusDialog.Mostrar(
-                    $"Migración completada exitosamente.\n\nPartidas importadas a SQL Server: {migrados}\nArchivos con errores u omitidos: {errores}\n\nPuedes alternar al 'Modo SQL Server' para continuar jugando con la BD relacional.",
-                    "SINCRONIZACIÓN MULTIVERSAL",
-                    MessageBoxButtons.OK,
-                    MessageBoxIcon.Information
-                );
-
-                if (modoActualPersistencia == ModoPersistencia.SqlServer)
-                    RefrescarTablaPerfiles();
-            }
-            finally
-            {
-                Cursor = Cursors.Default;
-            }
-        }
-
-        private void RefrescarTablaPerfiles()
-        {
-            dgvPerfiles.Rows.Clear();
-            perfilesCargados.Clear();
-
-            if (modoActualPersistencia == ModoPersistencia.SqlServer)
-            {
-                try
-                {
-                    var perfilesSql = NexusSqlService.ListarPerfiles(cadenaConexionSql);
-                    foreach (var (nombre, dp) in perfilesSql)
-                    {
-                        dp.RealidadActual.InicializarMapaSiNoExiste();
-                        perfilesCargados.Add(($"[SQL]:{nombre}", dp));
-                        dgvPerfiles.Rows.Add(
-                            dp.Jugador.Nombre + " [SQL]",
-                            $"{dp.Jugador.Edad} años",
-                            $"Nv. {dp.Jugador.Nivel} ({dp.Jugador.Experiencia}/100)",
-                            $"{dp.Jugador.Vida}/{dp.Jugador.VidaMax}",
-                            $"{dp.Jugador.Energia}/{dp.Jugador.EnergiaMax}",
-                            dp.RealidadActual.Nombre,
-                            $"{dp.RealidadActual.Estabilidad}%"
-                        );
-                    }
-                }
-                catch (Exception ex)
-                {
-                    dgvPerfiles.Rows.Add($"[ERROR SQL: {ex.Message}]", "-", "-", "-", "-", "-", "-");
-                }
-            }
-            else
-            {
-                string[] archivos = Directory.GetFiles(directorioSaves, "*.json");
-                foreach (string archivo in archivos)
-                {
-                    try
-                    {
-                        DatosPartida dp = JsonSerializer.Deserialize<DatosPartida>(File.ReadAllText(archivo));
-                        if (dp != null && dp.Jugador != null && dp.RealidadActual != null)
-                        {
-                            dp.RealidadActual.InicializarMapaSiNoExiste();
-                            perfilesCargados.Add((archivo, dp));
-                            dgvPerfiles.Rows.Add(
-                                dp.Jugador.Nombre,
-                                $"{dp.Jugador.Edad} años",
-                                $"Nv. {dp.Jugador.Nivel} ({dp.Jugador.Experiencia}/100)",
-                                $"{dp.Jugador.Vida}/{dp.Jugador.VidaMax}",
-                                $"{dp.Jugador.Energia}/{dp.Jugador.EnergiaMax}",
-                                dp.RealidadActual.Nombre,
-                                $"{dp.RealidadActual.Estabilidad}%"
-                            );
-                        }
-                    }
-                    catch
-                    {
-                        perfilesCargados.Add((archivo, null));
-                        dgvPerfiles.Rows.Add($"[CORRUPTO: {Path.GetFileName(archivo)}]", "-", "-", "-", "-", "-", "-");
-                    }
-                }
-            }
-        }
-
-        private void BtnCargarPerfil_Click(object sender, EventArgs e)
-        {
-            if (dgvPerfiles.SelectedRows.Count == 0)
-            {
-                NexusDialog.Mostrar("Selecciona un perfil en la tabla para cargarlo.", "NEXUS", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            int idx = dgvPerfiles.SelectedRows[0].Index;
-            var seleccionado = perfilesCargados[idx];
-            if (seleccionado.Datos == null)
-            {
-                NexusDialog.Mostrar("El registro seleccionado está dañado y no puede sincronizarse.", "ERROR DE DATOS", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                return;
-            }
-
-            if (modoActualPersistencia == ModoPersistencia.SqlServer || (seleccionado.Ruta != null && seleccionado.Ruta.StartsWith("[SQL]:")))
-            {
-                try
-                {
-                    string nombreLimpio = seleccionado.Datos.Jugador.Nombre;
-                    DatosPartida dpCompleta = NexusSqlService.CargarPartidaCompleta(cadenaConexionSql, nombreLimpio);
-                    if (dpCompleta != null)
-                    {
-                        cadete = dpCompleta.Jugador;
-                        realidadAsignada = dpCompleta.RealidadActual;
-                    }
-                    else
-                    {
-                        cadete = seleccionado.Datos.Jugador;
-                        realidadAsignada = seleccionado.Datos.RealidadActual;
-                    }
-                }
-                catch (Exception ex)
-                {
-                    NexusDialog.Mostrar($"Error al recuperar estado desde SQL Server: {ex.Message}", "ERROR SQL", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    return;
-                }
-            }
-            else
-            {
-                cadete = seleccionado.Datos.Jugador;
-                realidadAsignada = seleccionado.Datos.RealidadActual;
-            }
-
-            realidadAsignada.InicializarMapaSiNoExiste();
-            if (!Realidad.ListaRealidades.Contains(realidadAsignada))
-                Realidad.ListaRealidades.Add(realidadAsignada);
-
-            rutaGuardadoActual = seleccionado.Ruta;
-            string motorOrigen = (rutaGuardadoActual != null && rutaGuardadoActual.StartsWith("[SQL]:")) ? "SQL Server" : "JSON Local";
-            EntrarAlSimulador($"[SISTEMA]: Perfil de {cadete.Nombre} recuperado exitosamente vía {motorOrigen}. Modo Campamento activo.");
-        }
-
-        private void BtnCrearPerfil_Click(object sender, EventArgs e)
-        {
-            string nombre = txtNuevoNombre.Text.Trim();
-            if (string.IsNullOrWhiteSpace(nombre))
-            {
-                NexusDialog.Mostrar("Ingrese una designación (Nombre) válida para el explorador.", "VERIFICACIÓN BIOMÉTRICA", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            int edad = (int)numNuevaEdad.Value;
-            cadete = new Usuario(nombre, edad);
-            realidadAsignada = new Realidad();
-
-            if (modoActualPersistencia == ModoPersistencia.SqlServer)
-            {
-                rutaGuardadoActual = $"[SQL]:{nombre}";
-                try
-                {
-                    NexusSqlService.GuardarPartidaCompleta(cadenaConexionSql, cadete, realidadAsignada);
-                }
-                catch (Exception ex)
-                {
-                    NexusDialog.Mostrar($"Error al registrar perfil en SQL Server: {ex.Message}", "ERROR SQL", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    return;
-                }
-            }
-            else
-            {
-                string nombreSeguro = string.Join("_", nombre.Split(Path.GetInvalidFileNameChars()));
-                rutaGuardadoActual = Path.Combine(directorioSaves, $"{nombreSeguro}.json");
-                GuardarJuego();
-            }
-
-            txtNuevoNombre.Clear();
-            EntrarAlSimulador($"[ACCESO CONCEDIDO]: Bienvenido, Explorador {cadete.Nombre} ({cadete.Edad} años). Anclaje establecido en {realidadAsignada.Nombre} (Persistencia: {modoActualPersistencia}).");
-            Sonar(NexusSound.Save, 150);
-        }
-
-        private void BtnPurgarPerfil_Click(object sender, EventArgs e)
-        {
-            if (dgvPerfiles.SelectedRows.Count == 0) return;
-
-            int idx = dgvPerfiles.SelectedRows[0].Index;
-            string ruta = perfilesCargados[idx].Ruta;
-            string nombrePerfil = perfilesCargados[idx].Datos?.Jugador?.Nombre ?? Path.GetFileNameWithoutExtension(ruta);
-
-            if (NexusDialog.Mostrar($"¿Confirmas la purga definitiva del registro de '{nombrePerfil}' del multiverso?",
-                "PURGA DE DATOS", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) == DialogResult.Yes)
-            {
-                if (modoActualPersistencia == ModoPersistencia.SqlServer || (ruta != null && ruta.StartsWith("[SQL]:")))
-                {
-                    try
-                    {
-                        NexusSqlService.EliminarPerfil(cadenaConexionSql, nombrePerfil);
-                    }
-                    catch (Exception ex)
-                    {
-                        NexusDialog.Mostrar($"Error al purgar registro de SQL Server: {ex.Message}", "ERROR SQL", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                        return;
-                    }
-                }
-                else
-                {
-                    if (File.Exists(ruta))
-                        File.Delete(ruta);
-                }
-
-                RefrescarTablaPerfiles();
-            }
-        }
-
-        private void GuardarConSonido(int retardoMs = 0)
-        {
-            if (GuardarJuego()) Sonar(NexusSound.Save, retardoMs);
-        }
-
-        private bool GuardarJuego()
-        {
-            if (cadete == null || realidadAsignada == null) return false;
-
-            if (modoActualPersistencia == ModoPersistencia.SqlServer || (rutaGuardadoActual != null && rutaGuardadoActual.StartsWith("[SQL]:")))
-            {
-                try
-                {
-                    NexusSqlService.GuardarPartidaCompleta(cadenaConexionSql, cadete, realidadAsignada);
-                    return true;
-                }
-                catch (Exception ex)
-                {
-                    AgregarLog($"[ADVERTENCIA SQL]: Error al sincronizar memoria persistente: {ex.Message}", Color.Coral);
-                    return false;
-                }
-            }
-            else
-            {
-                if (string.IsNullOrEmpty(rutaGuardadoActual)) return false;
-                if (!Directory.Exists(directorioSaves))
-                    Directory.CreateDirectory(directorioSaves);
-
-                DatosPartida datos = new DatosPartida { Jugador = cadete, RealidadActual = realidadAsignada };
-                var opciones = new JsonSerializerOptions { WriteIndented = true };
-                File.WriteAllText(rutaGuardadoActual, JsonSerializer.Serialize(datos, opciones));
-                return true;
-            }
-        }
-
-        private void EntrarAlSimulador(string mensajeInicial)
-        {
-            enjambreIris.Clear();
-            enjambreIris.Enqueue(new EntidadIris("Cazador-Alfa"));
-            enjambreIris.Enqueue(new EntidadIris("Purificador-Omega"));
-            irisActual = enjambreIris.Peek();
-
-            pnlPerfiles.Visible = false;
-            pnlJuego.Visible = true;
-            rtbLog.Clear();
-            AgregarLog(mensajeInicial, Color.SpringGreen);
-
-            realidadAsignada.InicializarMapaSiNoExiste();
-            px = realidadAsignada.CadeteStartX;
-            py = realidadAsignada.CadeteStartY;
-            visualPx = px;
-            visualPy = py;
-            particulas.Clear();
-            textosFlotantes.Clear();
-            enExpedicion = false;
-            anguloJugador = anguloObjetivo = 0f;
-            modoExploracionAnterior = false;
-            // Cargar un perfil con I.R.I.S. ya despierta no dispara la alerta.
-            estadoIrisAnterior = realidadAsignada.Estabilidad > 50 ? EstadoIris.Dormida : EstadoIris.Acechando;
-
-            ActualizarHUD();
-            canvasMapa.Invalidate();
-            timerIris.Start();
-            timerAnimacion.Start();
-            this.Focus();
-        }
-
-        private void DesconectarYVolverAPerfiles()
-        {
-            if (enExpedicion) return;
-            GuardarConSonido();
-            timerIris.Stop();
-            timerAnimacion.Stop();
-            enExpedicion = false;
-            pnlJuego.Visible = false;
-            pnlPerfiles.Visible = true;
-            RefrescarTablaPerfiles();
-        }
-
-        // =====================================================================
         // 2. EXPLORACIÓN TÁCTICA EN GRILLA 40x20 Y EVENTOS DE CASILLA
         // =====================================================================
         private void IniciarIncursion()
@@ -856,25 +342,27 @@ namespace Nexus.UI
             }
 
             realidadAsignada.RellenarEntidadesLocales(cadete.Nivel);
-            px = realidadAsignada.CadeteStartX;
-            py = realidadAsignada.CadeteStartY;
+            partida.Expedicion.Iniciar(realidadAsignada, Random.Shared);
             visualPx = px;
             visualPy = py;
-            contadorPasos = 0;
             anguloJugador = anguloObjetivo = 0f;
 
-            Random rnd = new Random();
-            tipoObj = rnd.Next(3);
-            metaObj = tipoObj == 1 ? 2 : 3;
-            progresoObj = 0;
-            objCompletado = false;
-            enExpedicion = true;
-
             GenerarEfectoCelda(px, py, Color.Cyan, "DESPLIEGUE", 16);
-            AgregarLog($"Desplegado en '{realidadAsignada.Nombre}'. Objetivo extra: {nombresObj[tipoObj]}.", Color.Cyan);
+            AgregarLog($"Desplegado en '{realidadAsignada.Nombre}'. Objetivo extra: {nombresObj[(int)partida.Expedicion.Objetivo]}.", Color.Cyan);
             ActualizarHUD();
             canvasMapa.Invalidate();
+            GuardarJuego();
             this.Focus();
+        }
+
+        /// <summary>Cierra la incursión en curso y la anota en el historial.</summary>
+        private void FinalizarExpedicion(ResultadoIncursion resultado)
+        {
+            if (!enExpedicion) return;
+
+            partida.RegistrarIncursion(resultado);
+            partida.Expedicion.Activa = false;
+            partida.Expedicion.CombatePendiente = false;
         }
 
         private void Form1_KeyDown(object sender, KeyEventArgs e)
@@ -921,17 +409,18 @@ namespace Nexus.UI
             if (nx < 0 || nx >= realidadAsignada.AnchoMapa || ny < 0 || ny >= realidadAsignada.AltoMapa)
                 return;
 
+            Expedicion expedicion = partida.Expedicion;
             char destino = realidadAsignada.MapaLocal[ny, nx];
 
             if (destino == '?')
             {
                 char[] opcionesRnd = { '♡', '▤', 'Ж', 'Φ', '಄', '☖' };
-                destino = opcionesRnd[new Random().Next(opcionesRnd.Length)];
+                destino = opcionesRnd[Random.Shared.Next(opcionesRnd.Length)];
                 realidadAsignada.MapaLocal[ny, nx] = destino;
                 GenerarEfectoCelda(nx, ny, Color.Gold, NombreElemento(destino).ToUpper(), 14);
                 Sonar(NexusSound.Event);
                 AgregarLog($"¡El evento sorpresa resultó ser: {NombreElemento(destino)}!", Color.Gold);
-                if (tipoObj == 1 && !objCompletado) progresoObj++;
+                expedicion.AvanzarObjetivo(ObjetivoExpedicion.Curioso);
             }
 
             anguloObjetivo = nx > px ? 90f : nx < px ? 270f : ny > py ? 180f : 0f;
@@ -943,27 +432,22 @@ namespace Nexus.UI
                 return;
             }
 
-            px = nx;
-            py = ny;
-            contadorPasos++;
+            expedicion.X = nx;
+            expedicion.Y = ny;
+            expedicion.CombatePendiente = destino == 'Ж';
+            bool consumio = expedicion.RegistrarPaso(cadete);
             Sonar(NexusSound.Step);
 
-            if (contadorPasos >= 3)
+            if (consumio && cadete.Energia <= 0 && destino != 'Φ')
             {
-                cadete.Energia--;
-                contadorPasos = 0;
-
-                if (cadete.Energia <= 0 && destino != 'Φ')
-                {
-                    enExpedicion = false;
-                    ActualizarHUD();
-                    canvasMapa.Invalidate();
-                    AgregarLog("¡ENERGÍA AGOTADA! Soporte vital colapsado. De vuelta en el campamento.", Color.Red);
-                    NexusDialog.Mostrar("¡ENERGÍA AGOTADA!\nEl soporte vital colapsó en medio de la exploración.\nSistemas de extracción de emergencia activados: has sido devuelto al campamento.",
-                        "SISTEMA DAÑADO", MessageBoxButtons.OK, MessageBoxIcon.Error);
-                    GuardarJuego();
-                    return;
-                }
+                FinalizarExpedicion(ResultadoIncursion.Colapso);
+                ActualizarHUD();
+                canvasMapa.Invalidate();
+                AgregarLog("¡ENERGÍA AGOTADA! Soporte vital colapsado. De vuelta en el campamento.", Color.Red);
+                GuardarJuego();
+                NexusDialog.Mostrar("¡ENERGÍA AGOTADA!\nEl soporte vital colapsó en medio de la exploración.\nSistemas de extracción de emergencia activados: has sido devuelto al campamento.",
+                    "SISTEMA DAÑADO", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                return;
             }
 
             if (destino == 'Φ')
@@ -977,7 +461,7 @@ namespace Nexus.UI
             }
             else if (destino == '♡')
             {
-                int cura = new Random().Next(20, 36);
+                int cura = Random.Shared.Next(20, 36);
                 cadete.Vida += cura;
                 realidadAsignada.MapaLocal[py, px] = '·';
                 GenerarEfectoCelda(px, py, Color.SpringGreen, $"+{cura} HP", 14);
@@ -991,7 +475,7 @@ namespace Nexus.UI
                 GenerarEfectoCelda(px, py, Color.Orange, "+1 RESTOS", 12);
                 Sonar(NexusSound.PickupScrap);
                 AgregarLog("Has recolectado Restos Tecnológicos (+1).", Color.Orange);
-                if (tipoObj == 2 && !objCompletado) progresoObj++;
+                expedicion.AvanzarObjetivo(ObjetivoExpedicion.Chatarrero);
             }
             else if (destino == '☖')
             {
@@ -1013,28 +497,38 @@ namespace Nexus.UI
                 AgregarLog("¡Emboscada viral! Entrando en combate táctico...", Color.Red);
                 ActualizarHUD();
                 canvasMapa.Invalidate();
+                GuardarJuego(); // Queda constancia del combate antes de empezarlo.
                 AbrirModalCombate(nx, ny);
             }
 
-            if (progresoObj >= metaObj && !objCompletado)
-            {
-                objCompletado = true;
-                cadete.Experiencia += 75;
-                GenerarEfectoCelda(px, py, Color.Gold, "+75 EXP", 18);
-                Sonar(NexusSound.PickupFragment, 150);
-                AgregarLog("¡OBJETIVO EXTRA DE EXPEDICIÓN COMPLETADO! (+75 EXP).", Color.SpringGreen);
-            }
+            // Un modal puede haber terminado la partida (derrota o invasión de I.R.I.S.).
+            if (partida == null) return;
+
+            RevisarObjetivo();
 
             if (enExpedicion && cadete.Energia <= 0)
             {
-                enExpedicion = false;
+                FinalizarExpedicion(ResultadoIncursion.Colapso);
                 AgregarLog("Sin energía restante tras el protocolo. De vuelta al campamento.", Color.Red);
+                GuardarJuego();
             }
 
             VerificarTurnoIris();
+            if (partida == null) return;
+
             ActualizarHUD();
             canvasMapa.Invalidate();
-            GuardarJuego();
+            MarcarCambios();
+        }
+
+        private void RevisarObjetivo()
+        {
+            if (!partida.Expedicion.IntentarCompletarObjetivo()) return;
+
+            cadete.Experiencia += 75;
+            GenerarEfectoCelda(px, py, Color.Gold, "+75 EXP", 18);
+            Sonar(NexusSound.PickupFragment, 150);
+            AgregarLog("¡OBJETIVO EXTRA DE EXPEDICIÓN COMPLETADO! (+75 EXP).", Color.SpringGreen);
         }
 
         private void IntentarVolverAlCampamento()
@@ -1044,7 +538,7 @@ namespace Nexus.UI
             char tileActual = realidadAsignada.MapaLocal[py, px];
             if (tileActual == '☗')
             {
-                enExpedicion = false;
+                FinalizarExpedicion(ResultadoIncursion.Evacuada);
                 AgregarLog("Has vuelto al Campamento Base. Mapa congelado y sistemas de gestión habilitados.", Color.SpringGreen);
                 ActualizarHUD();
                 canvasMapa.Invalidate();
@@ -1053,7 +547,7 @@ namespace Nexus.UI
             else if (tileActual == '☖')
             {
                 realidadAsignada.MapaLocal[py, px] = '·';
-                enExpedicion = false;
+                FinalizarExpedicion(ResultadoIncursion.Evacuada);
                 AgregarLog("Has vuelto al campamento usando un Campamento Temporal. Mapa congelado.", Color.SpringGreen);
                 ActualizarHUD();
                 canvasMapa.Invalidate();
@@ -1075,7 +569,7 @@ namespace Nexus.UI
             g.SmoothingMode = SmoothingMode.AntiAlias;
             g.Clear(NexusTheme.Fondo);
 
-            if (realidadAsignada == null || realidadAsignada.MapaLocal == null) return;
+            if (partida == null || realidadAsignada.MapaLocal == null) return;
 
             int cols = realidadAsignada.AnchoMapa;
             int rows = realidadAsignada.AltoMapa;
@@ -1194,10 +688,24 @@ namespace Nexus.UI
         // =====================================================================
         // 4. MODAL DE COMBATE TÁCTICO CON FLASH Y MICRO-SACUDIDA (SCREEN SHAKE)
         // =====================================================================
+        private void ReanudarCombate()
+        {
+            if (!enExpedicion) return;
+            AgregarLog("El enemigo sigue aquí. Reanudando el combate...", Color.Red);
+            AbrirModalCombate(px, py);
+            if (partida == null) return;
+            RevisarObjetivo();
+            VerificarTurnoIris();
+            if (partida == null) return;
+            ActualizarHUD();
+            canvasMapa.Invalidate();
+            GuardarJuego();
+        }
+
         private void AbrirModalCombate(int enemX, int enemY)
         {
             Enemigo enemigo = new Enemigo();
-            bool bloqueoActivo = false;
+            bool resuelto = false;
             Color fondoNormal = Color.FromArgb(18, 14, 22);
 
             using NexusForm frmCombate = new NexusForm
@@ -1208,6 +716,12 @@ namespace Nexus.UI
                 BackColor = fondoNormal,
                 ForeColor = Color.White,
                 Font = new Font("Consolas", 10F)
+            };
+
+            // El combate solo termina escapando, venciendo o cayendo (ni siquiera con Alt+F4).
+            frmCombate.FormClosing += (s, e) =>
+            {
+                if (!resuelto && e.CloseReason == CloseReason.UserClosing) e.Cancel = true;
             };
 
             Label lblEnemigo = new Label { Bounds = new Rectangle(25, 20, 500, 26), ForeColor = Color.FromArgb(255, 90, 90), Font = new Font("Consolas", 12F, FontStyle.Bold) };
@@ -1285,121 +799,103 @@ namespace Nexus.UI
                 pbCadete.Value = Math.Max(0, Math.Min(cadete.VidaMax, cadete.Vida));
             }
 
-            void EjecutarTurno(string cmd)
+            void Terminar()
             {
-                bool turnoEnemigo = true;
-                string msj = "";
-                bool golpePesado = false;
+                resuelto = true;
+                partida.Expedicion.CombatePendiente = false;
+                frmCombate.Close();
+            }
 
-                if (cmd == "1")
-                {
-                    int dmg = cadete.DañoBase;
-                    enemigo.Vida -= dmg;
-                    Sonar(NexusSound.LightAttack);
-                    msj = $"Ejecutas un ataque ligero causando {dmg} de daño.";
-                }
-                else if (cmd == "2")
-                {
-                    if (cadete.Energia >= 1)
-                    {
-                        cadete.Energia--;
-                        int dmg = (int)(cadete.DañoBase * 2.5);
-                        enemigo.Vida -= dmg;
-                        golpePesado = true;
-                        Sonar(NexusSound.HeavyAttack);
-                        msj = $"¡Golpe pesado y contundente causando {dmg} de daño!";
-                    }
-                    else
-                    {
-                        Sonar(NexusSound.Error);
-                        msj = "Sin energía para ataque pesado. Pierdes el turno.";
-                    }
-                }
-                else if (cmd == "3")
-                {
-                    bloqueoActivo = true;
-                    Sonar(NexusSound.Block);
-                    msj = "Levantas tu guardia, preparándote para el impacto.";
-                }
-                else if (cmd == "4")
-                {
-                    if (cadete.Energia >= 1)
-                    {
-                        cadete.Energia--;
-                        if (new Random().Next(0, 100) < enemigo.ProbabilidadEscape)
-                        {
-                            Sonar(NexusSound.Escape);
-                            AgregarLog($"Lograste escapar del {enemigo.Nombre}.", Color.Gold);
-                            frmCombate.Close();
-                            return;
-                        }
-                        else
-                        {
-                            Sonar(NexusSound.Error);
-                            msj = "Intentaste escapar, pero el enemigo te acorraló.";
-                        }
-                    }
-                    else
-                    {
-                        Sonar(NexusSound.Error);
-                        msj = "Sin energía suficiente para escapar.";
-                    }
-                }
+            void EjecutarTurno(AccionCombate accion)
+            {
+                if (resuelto) return;
 
-                if (enemigo.Vida <= 0)
+                TurnoCombate turno = Combate.ResolverTurno(cadete, enemigo, accion, Random.Shared);
+                bool golpePesado = accion == AccionCombate.Pesado && !turno.SinEnergia;
+                string msj;
+
+                if (turno.Resultado == ResultadoTurno.Escape)
                 {
-                    cadete.BolsaFragmentos++;
-                    realidadAsignada.MapaLocal[enemY, enemX] = '·';
-                    if (tipoObj == 0 && !objCompletado) progresoObj++;
-                    RefrescarBarrasCombate();
-                    GenerarEfectoCelda(enemX, enemY, Color.SpringGreen, "+1 FRAG", 18);
-                    AgregarLog($"¡{enemigo.Nombre} eliminado! Has ganado +1 Fragmento de Realidad.", Color.SpringGreen);
-                    NexusDialog.Mostrar($"¡El {enemigo.Nombre} colapsa!\nHas ganado +1 Fragmento de Realidad.", "VICTORIA TÁCTICA", MessageBoxButtons.OK, MessageBoxIcon.Information, NexusSound.Victory);
-                    frmCombate.Close();
+                    Sonar(NexusSound.Escape);
+                    AgregarLog($"Lograste escapar del {enemigo.Nombre}.", Color.Gold);
+                    Terminar();
                     return;
                 }
 
-                if (turnoEnemigo)
+                switch (accion)
                 {
-                    int dmgRecibido = enemigo.DañoBase;
-                    Sonar(NexusSound.Hit, 260);
-                    if (bloqueoActivo)
-                    {
-                        dmgRecibido /= 2;
-                        msj += $"\nEl enemigo ataca, pero tu bloqueo reduce el impacto a {dmgRecibido} de daño.";
-                        DispararFx(Color.FromArgb(20, 65, 90), false);
-                    }
-                    else
-                    {
-                        msj += $"\nEl enemigo te golpea causando {dmgRecibido} de daño.";
-                        DispararFx(golpePesado ? Color.FromArgb(20, 95, 55) : Color.FromArgb(110, 22, 30), true);
-                    }
-                    cadete.Vida -= dmgRecibido;
-                }
-                else if (golpePesado)
-                {
-                    DispararFx(Color.FromArgb(20, 100, 60), true);
+                    case AccionCombate.Ligero:
+                        Sonar(NexusSound.LightAttack);
+                        msj = $"Ejecutas un ataque ligero causando {turno.DañoCausado} de daño.";
+                        break;
+                    case AccionCombate.Pesado:
+                        Sonar(turno.SinEnergia ? NexusSound.Error : NexusSound.HeavyAttack);
+                        msj = turno.SinEnergia
+                            ? "Sin energía para ataque pesado. Pierdes el turno."
+                            : $"¡Golpe pesado y contundente causando {turno.DañoCausado} de daño!";
+                        break;
+                    case AccionCombate.Bloquear:
+                        Sonar(NexusSound.Block);
+                        msj = "Levantas tu guardia, preparándote para el impacto.";
+                        break;
+                    default:
+                        Sonar(NexusSound.Error);
+                        msj = turno.SinEnergia
+                            ? "Sin energía suficiente para escapar."
+                            : "Intentaste escapar, pero el enemigo te acorraló.";
+                        break;
                 }
 
-                bloqueoActivo = false;
+                if (turno.Resultado == ResultadoTurno.Victoria)
+                {
+                    cadete.BolsaFragmentos++;
+                    partida.Expedicion.FragmentosObtenidos++;
+                    realidadAsignada.MapaLocal[enemY, enemX] = '·';
+                    partida.Expedicion.AvanzarObjetivo(ObjetivoExpedicion.Exterminador);
+                    RefrescarBarrasCombate();
+                    GenerarEfectoCelda(enemX, enemY, Color.SpringGreen, "+1 FRAG", 18);
+                    AgregarLog($"¡{enemigo.Nombre} eliminado! Has ganado +1 Fragmento de Realidad.", Color.SpringGreen);
+                    resuelto = true;
+                    NexusDialog.Mostrar($"¡El {enemigo.Nombre} colapsa!\nHas ganado +1 Fragmento de Realidad.", "VICTORIA TÁCTICA", MessageBoxButtons.OK, MessageBoxIcon.Information, NexusSound.Victory);
+                    Terminar();
+                    return;
+                }
+
+                Sonar(NexusSound.Hit, 260);
+                if (turno.Bloqueado)
+                {
+                    msj += $"\nEl enemigo ataca, pero tu bloqueo reduce el impacto a {turno.DañoRecibido} de daño.";
+                    DispararFx(Color.FromArgb(20, 65, 90), false);
+                }
+                else
+                {
+                    msj += $"\nEl enemigo te golpea causando {turno.DañoRecibido} de daño.";
+                    DispararFx(golpePesado ? Color.FromArgb(20, 95, 55) : Color.FromArgb(110, 22, 30), true);
+                }
+
                 rtbCombate.Text = msj;
                 RefrescarBarrasCombate();
 
-                if (cadete.Vida <= 0)
+                if (turno.Resultado == ResultadoTurno.Derrota)
                 {
+                    resuelto = true;
                     NexusDialog.Mostrar("¡TUS SIGNOS VITALES HAN COLAPSADO!\nConexión neuronal terminada.", "GAME OVER", MessageBoxButtons.OK, MessageBoxIcon.Error, NexusSound.Defeat);
+                    FinalizarExpedicion(ResultadoIncursion.Colapso);
                     cadete.Vida = cadete.VidaMax;
                     cadete.Energia = cadete.EnergiaMax;
-                    enExpedicion = false;
-                    frmCombate.Close();
+                    Terminar();
                     DesconectarYVolverAPerfiles();
+                }
+                else
+                {
+                    MarcarCambios();
                 }
             }
 
-            btnLigero.Click += (s, e) => EjecutarTurno("1");
-            btnPesado.Click += (s, e) => EjecutarTurno("2");
-            btnBloquear.Click += (s, e) => EjecutarTurno("3");
-            btnEscapar.Click += (s, e) => EjecutarTurno("4");
+            btnLigero.Click += (s, e) => EjecutarTurno(AccionCombate.Ligero);
+            btnPesado.Click += (s, e) => EjecutarTurno(AccionCombate.Pesado);
+            btnBloquear.Click += (s, e) => EjecutarTurno(AccionCombate.Bloquear);
+            btnEscapar.Click += (s, e) => EjecutarTurno(AccionCombate.Escapar);
 
             RefrescarBarrasCombate();
             frmCombate.Contenido.Controls.AddRange(new Control[] { lblEnemigo, pbEnemigo, lblCadete, pbCadete, rtbCombate, btnLigero, btnPesado, btnBloquear, btnEscapar });
@@ -1840,6 +1336,12 @@ namespace Nexus.UI
 
             btnContinuar.Click += (s, e) => frmTrivia.Close();
 
+            // La pregunta debe responderse (o agotarse el tiempo) antes de cerrar.
+            frmTrivia.FormClosing += (s, e) =>
+            {
+                if (!respondida && e.CloseReason == CloseReason.UserClosing) e.Cancel = true;
+            };
+
             frmTrivia.FormClosed += (s, e) =>
             {
                 timerTrivia.Stop();
@@ -1859,6 +1361,7 @@ namespace Nexus.UI
             MostrarModal(frmTrivia, NexusSound.TriviaStart, desdeCasillaMapa ? 300 : 0);
 
             VerificarTurnoIris();
+            if (partida == null) return;
             ActualizarHUD();
             GuardarJuego();
             this.Focus();
@@ -1987,7 +1490,7 @@ namespace Nexus.UI
                 $"Usa Ataques Ligeros (0 E), Golpes Pesados (1 E), Bloquear (reduce daño a la mitad) o Escapar (1 E).\n\n" +
                 $"4. SELLANDO LA ANOMALÍA:\n" +
                 $"Pisa las Fisuras Cuánticas (anomalías) y usa el Objeto que contrarreste la anomalía de esta realidad (Tiempo, Espacio, Mente o Silencio). Si aciertas, la Estabilidad sube +30%. Al llegar a 100%, puedes Extraer el universo entero (+100 EXP). Las anomalías se ven magenta hasta que sintetizas tu primera pista; después muestran el color de su tipo.\n\n" +
-                $"NEXUS v1.0 — Desarrollado por Sebastián Zubieta Quiroga";
+                $"NEXUS v2.0 — Desarrollado por Sebastián Zubieta Quiroga";
 
             NexusDialog.Mostrar(texto, "ESTADO Y MANUAL DEL SIMULADOR 2.0", MessageBoxButtons.OK, MessageBoxIcon.Information);
             this.Focus();
@@ -2000,15 +1503,14 @@ namespace Nexus.UI
         {
             if (enExpedicion) return;
 
-            AtlasRealidades.GenerarAtlas();
-            AtlasRealidades.ActualizarAtlas();
+            AtlasRealidades atlas = AtlasRealidades.Construir(partida, Random.Shared);
 
             using GeometricRenderer dibujoAtlas = new GeometricRenderer();
 
             using NexusForm frmAtlas = new NexusForm
             {
                 Text = "ATLAS MULTIVERSAL DE REALIDADES [18 Filas x 12 Columnas]",
-                AreaContenido = new Size(664, 581),
+                AreaContenido = new Size(664, 625),
                 BackColor = Color.FromArgb(14, 16, 24),
                 ForeColor = Color.White,
                 Font = new Font("Consolas", 9.5F)
@@ -2021,17 +1523,9 @@ namespace Nexus.UI
                 BorderStyle = BorderStyle.FixedSingle
             };
 
-            // Dominio de cada cuadrante del Atlas
-            static Anomalia Dominio(int fila, int columna)
-            {
-                bool arriba = fila < AtlasRealidades.alto / 2;
-                bool izquierda = columna < AtlasRealidades.ancho / 2;
-                return arriba ? (izquierda ? Anomalia.Espacio : Anomalia.Tiempo)
-                              : (izquierda ? Anomalia.Mente : Anomalia.Silencio);
-            }
-
             static EstadoSector Estado(string simbolo)
-                => simbolo == "[*]" ? EstadoSector.Extraido : simbolo == "[?]" ? EstadoSector.Inestable : EstadoSector.Vacio;
+                => simbolo == AtlasRealidades.Extraido ? EstadoSector.Extraido
+                 : simbolo == AtlasRealidades.Inestable ? EstadoSector.Inestable : EstadoSector.Vacio;
 
             canvasAtlas.Paint += (s, e) =>
             {
@@ -2041,31 +1535,31 @@ namespace Nexus.UI
 
                 float k = Math.Min(canvasAtlas.ClientSize.Width / 623f, canvasAtlas.ClientSize.Height / 468f);
                 int cellW = (int)(44 * k), cellH = (int)(24 * k);
-                int offsetX = (canvasAtlas.ClientSize.Width - cellW * AtlasRealidades.ancho + (int)(32 * k)) / 2;
+                int offsetX = (canvasAtlas.ClientSize.Width - cellW * AtlasRealidades.Ancho + (int)(32 * k)) / 2;
                 int offsetY = (int)(28 * k);
                 Font f = NexusTheme.Escalada(9.5F, k, FontStyle.Bold);
 
-                for (int c = 0; c < AtlasRealidades.ancho; c++)
+                for (int c = 0; c < AtlasRealidades.Ancho; c++)
                     TextRenderer.DrawText(g, $"{c:D2}", f, new Rectangle(offsetX + c * cellW, 4, cellW, offsetY - 6), Color.Cyan, TextFormatFlags.HorizontalCenter);
 
-                for (int r = 0; r < AtlasRealidades.alto; r++)
+                for (int r = 0; r < AtlasRealidades.Alto; r++)
                 {
                     TextRenderer.DrawText(g, $"{r:D2}", f, new Rectangle(offsetX - (int)(44 * k), offsetY + r * cellH, (int)(40 * k), cellH), Color.Cyan, TextFormatFlags.VerticalCenter);
-                    for (int c = 0; c < AtlasRealidades.ancho; c++)
+                    for (int c = 0; c < AtlasRealidades.Ancho; c++)
                     {
                         dibujoAtlas.DibujarSector(g,
                             new RectangleF(offsetX + c * cellW, offsetY + r * cellH, cellW, cellH),
-                            Estado(AtlasRealidades.ObtenerSimboloLimpio(r, c)),
-                            NexusTheme.ColorAnomalia(Dominio(r, c)));
+                            Estado(atlas.ObtenerSimbolo(r, c)),
+                            NexusTheme.ColorAnomalia(AtlasRealidades.Dominio(r, c)));
                     }
                 }
 
                 // Ejes que separan los cuatro cuadrantes
                 Pen eje = dibujoAtlas.Lapiz(Color.FromArgb(150, NexusTheme.Cian), 2F);
-                int medioX = offsetX + AtlasRealidades.ancho / 2 * cellW;
-                int medioY = offsetY + AtlasRealidades.alto / 2 * cellH;
-                g.DrawLine(eje, medioX, offsetY, medioX, offsetY + AtlasRealidades.alto * cellH);
-                g.DrawLine(eje, offsetX, medioY, offsetX + AtlasRealidades.ancho * cellW, medioY);
+                int medioX = offsetX + AtlasRealidades.Ancho / 2 * cellW;
+                int medioY = offsetY + AtlasRealidades.Alto / 2 * cellH;
+                g.DrawLine(eje, medioX, offsetY, medioX, offsetY + AtlasRealidades.Alto * cellH);
+                g.DrawLine(eje, offsetX, medioY, offsetX + AtlasRealidades.Ancho * cellW, medioY);
             };
 
             BufferedCanvas leyendaAtlas = new BufferedCanvas { Bounds = new Rectangle(20, 488, 625, 26) };
@@ -2091,8 +1585,8 @@ namespace Nexus.UI
                 Entrada("Extraída", EstadoSector.Extraido, NexusTheme.Cian, 112);
             };
 
-            NexusNumeric numFila = new NexusNumeric { Bounds = new Rectangle(125, 524, 96, 28), Minimum = 0, Maximum = AtlasRealidades.alto - 1, ForeColor = Color.Cyan };
-            NexusNumeric numCol = new NexusNumeric { Bounds = new Rectangle(366, 524, 96, 28), Minimum = 0, Maximum = AtlasRealidades.ancho - 1, ForeColor = Color.Cyan };
+            NexusNumeric numFila = new NexusNumeric { Bounds = new Rectangle(125, 524, 96, 28), Minimum = 0, Maximum = AtlasRealidades.Alto - 1, ForeColor = Color.Cyan };
+            NexusNumeric numCol = new NexusNumeric { Bounds = new Rectangle(366, 524, 96, 28), Minimum = 0, Maximum = AtlasRealidades.Ancho - 1, ForeColor = Color.Cyan };
             Label lF = new Label { Text = "Fila (0-17):", Bounds = new Rectangle(20, 524, 104, 28), TextAlign = ContentAlignment.MiddleLeft };
             Label lC = new Label { Text = "Columna (0-11):", Bounds = new Rectangle(237, 524, 128, 28), TextAlign = ContentAlignment.MiddleLeft };
             NexusButton btnEscanear = CrearBotonInteractivo("ESCANEAR SECTOR", new Rectangle(480, 520, 165, 36), Color.FromArgb(0, 130, 160));
@@ -2101,19 +1595,81 @@ namespace Nexus.UI
             {
                 int f = numFila.Value;
                 int c = numCol.Value;
-                string estado = Estado(AtlasRealidades.ObtenerSimboloLimpio(f, c)) switch
+                string estado = Estado(atlas.ObtenerSimbolo(f, c)) switch
                 {
                     EstadoSector.Extraido => "Realidad extraída",
                     EstadoSector.Inestable => "Señal inestable",
                     _ => "Sin registro"
                 };
-                NexusDialog.Mostrar($"Coordenadas [{f:D2}, {c:D2}] analizadas.\nDominio Cuántico: {Dominio(f, c)}\nEstado de Celda: {estado}", "ESCÁNER DEL ATLAS", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                NexusDialog.Mostrar($"Coordenadas [{f:D2}, {c:D2}] analizadas.\nDominio Cuántico: {AtlasRealidades.Dominio(f, c)}\nEstado de Celda: {estado}", "ESCÁNER DEL ATLAS", MessageBoxButtons.OK, MessageBoxIcon.Information);
             };
 
-            frmAtlas.Contenido.Controls.AddRange(new Control[] { canvasAtlas, leyendaAtlas, lF, numFila, lC, numCol, btnEscanear });
+            NexusButton btnHistorial = CrearBotonInteractivo("HISTORIAL DE INCURSIONES", new Rectangle(20, 570, 625, 38), Color.FromArgb(70, 70, 120));
+            btnHistorial.Click += (s, e) => AbrirModalHistorial();
+
+            frmAtlas.Contenido.Controls.AddRange(new Control[] { canvasAtlas, leyendaAtlas, lF, numFila, lC, numCol, btnEscanear, btnHistorial });
             MostrarModal(frmAtlas);
             this.Focus();
         }
+
+        private void AbrirModalHistorial()
+        {
+            List<RegistroIncursion> registros = partida.Historial.OrderByDescending(r => r.FechaFin).ToList();
+
+            using NexusForm frmHistorial = new NexusForm
+            {
+                Text = "BITÁCORA DE INCURSIONES",
+                AreaContenido = new Size(764, 421),
+                BackColor = Color.FromArgb(14, 16, 24),
+                ForeColor = Color.White,
+                Font = new Font("Consolas", 9.5F)
+            };
+
+            string resumen = registros.Count == 0
+                ? "Todavía no hay incursiones registradas."
+                : $"Total: {registros.Count}   |   " + string.Join("   |   ", registros
+                    .GroupBy(r => r.Resultado)
+                    .OrderBy(g => g.Key)
+                    .Select(g => $"{NombreResultado(g.Key)}: {g.Count()}")) +
+                  $"   |   Fragmentos: {registros.Sum(r => r.FragmentosObtenidos)}";
+
+            Label lblResumen = new Label { Text = resumen, Bounds = new Rectangle(20, 12, 724, 24), ForeColor = Color.Cyan };
+
+            ListBox lista = new ListBox
+            {
+                Bounds = new Rectangle(20, 68, 724, 335),
+                BackColor = Color.FromArgb(22, 26, 35),
+                ForeColor = Color.SpringGreen,
+                BorderStyle = BorderStyle.FixedSingle,
+                HorizontalScrollbar = true,
+                IntegralHeight = false
+            };
+
+            const string formato = "{0,-17}{1,-34}{2,-10}{3,4}%{4,6}";
+            Label lblCabecera = new Label
+            {
+                Text = string.Format(formato, "FECHA", "REALIDAD", "RESULTADO", "EST", "FRAG"),
+                Bounds = new Rectangle(20, 42, 724, 22),
+                ForeColor = Color.Gold
+            };
+
+            foreach (RegistroIncursion r in registros)
+            {
+                string nombre = r.NombreRealidad.Length > 32 ? r.NombreRealidad.Substring(0, 31) + "…" : r.NombreRealidad;
+                lista.Items.Add(string.Format(formato, r.FechaFin.ToString("dd/MM/yy HH:mm"), nombre,
+                    NombreResultado(r.Resultado), r.EstabilidadFinal, r.FragmentosObtenidos));
+            }
+
+            frmHistorial.Contenido.Controls.AddRange(new Control[] { lblResumen, lblCabecera, lista });
+            MostrarModal(frmHistorial);
+        }
+
+        private static string NombreResultado(ResultadoIncursion resultado) => resultado switch
+        {
+            ResultadoIncursion.Extraida => "Extraída",
+            ResultadoIncursion.Evacuada => "Evacuada",
+            _ => "Colapso"
+        };
 
         // =====================================================================
         // 10. EXTRACCIÓN DE REALIDAD (100% ESTABILIDAD) Y TURNO DE I.R.I.S.
@@ -2133,13 +1689,17 @@ namespace Nexus.UI
             cadete.LimpiarObservaciones();
             realidadAsignada.Extraida = true;
 
+            var (fila, columna) = AtlasRealidades.AsignarSector(partida.Historial, realidadAsignada.Anomalia, Random.Shared);
+            realidadAsignada.CoordenadaX = fila;
+            realidadAsignada.CoordenadaY = columna;
+            partida.Expedicion.Reiniciar(realidadAsignada);
+            partida.RegistrarIncursion(ResultadoIncursion.Extraida, fila, columna);
+
             string anterior = realidadAsignada.Nombre;
-            realidadAsignada = new Realidad();
-            px = realidadAsignada.CadeteStartX;
-            py = realidadAsignada.CadeteStartY;
+            partida.RealidadActual = new Realidad();
+            partida.Expedicion.Reiniciar(realidadAsignada);
             visualPx = px;
             visualPy = py;
-            enExpedicion = false;
 
             ActualizarHUD();
             canvasMapa.Invalidate();
@@ -2153,7 +1713,7 @@ namespace Nexus.UI
 
         private void TimerIris_Tick(object sender, EventArgs e)
         {
-            if (!pnlJuego.Visible || realidadAsignada == null || irisActual == null) return;
+            if (!pnlJuego.Visible || partida == null || irisActual == null) return;
 
             parpadeoAlerta = !parpadeoAlerta;
             irisActual.EscanearVulnerabilidad(realidadAsignada, out string alertaSombra);
@@ -2169,7 +1729,9 @@ namespace Nexus.UI
             ActualizarHUD();
             canvasMapa.Invalidate();
 
-            if (irisActual.EstadoActual == EstadoIris.InvasionCritica && !mostrandoDialogoIris)
+            // La invasión espera a que se cierre la ventana abierta (combate, trivia, tienda...).
+            bool hayModal = Application.OpenForms.Cast<Form>().Any(f => f != this && f.Modal);
+            if (irisActual.EstadoActual == EstadoIris.InvasionCritica && !mostrandoDialogoIris && !hayModal)
             {
                 VerificarTurnoIris();
             }
@@ -2177,7 +1739,7 @@ namespace Nexus.UI
 
         private void VerificarTurnoIris()
         {
-            if (irisActual == null || realidadAsignada == null || mostrandoDialogoIris) return;
+            if (irisActual == null || partida == null || mostrandoDialogoIris) return;
 
             irisActual.EscanearVulnerabilidad(realidadAsignada, out _);
             if (irisActual.EstadoActual != EstadoIris.InvasionCritica) return;
@@ -2202,7 +1764,7 @@ namespace Nexus.UI
                 cadete.Energia = 0;
                 realidadAsignada.Estabilidad += 15;
                 irisActual.Repeler();
-                enExpedicion = false;
+                FinalizarExpedicion(ResultadoIncursion.Colapso);
                 AgregarLog($"[NEXUS]: Purga de emergencia exitosa. {irisActual.NombreFragmento} repelido (+15% Estabilidad, Energía en 0).", Color.SpringGreen);
                 ActualizarHUD();
                 canvasMapa.Invalidate();
@@ -2215,7 +1777,7 @@ namespace Nexus.UI
                 NexusDialog.Mostrar($"{irisActual.NombreFragmento}: \"ENTONCES DESAPARECE EN LA NADA.\"\n\n[SISTEMA NEXUS]: Conexión cortada remotamente.",
                     "SIMULACIÓN ABORTADA", MessageBoxButtons.OK, MessageBoxIcon.Stop, NexusSound.Defeat);
                 mostrandoDialogoIris = false;
-                enExpedicion = false;
+                FinalizarExpedicion(ResultadoIncursion.Colapso);
                 DesconectarYVolverAPerfiles();
             }
         }
@@ -2231,7 +1793,7 @@ namespace Nexus.UI
 
         private void ActualizarHUD()
         {
-            if (cadete == null || realidadAsignada == null) return;
+            if (partida == null) return;
 
             lblExploradorInfo.Text = $"EXPLORADOR: {cadete.Nombre} | NIVEL: {cadete.Nivel} (EXP: {cadete.Experiencia}/100)";
             lblRealidadInfo.Text = $"REALIDAD: {realidadAsignada.Nombre}";
@@ -2250,9 +1812,10 @@ namespace Nexus.UI
 
             if (enExpedicion)
             {
-                string estadoObj = objCompletado ? "COMPLETADO (+75 EXP)" : $"{progresoObj}/{metaObj}";
-                lblObjetivoInfo.Text = $"OBJETIVO: {nombresObj[tipoObj]} [{estadoObj}]";
-                lblObjetivoInfo.ForeColor = objCompletado ? Color.SpringGreen : Color.Gold;
+                Expedicion e = partida.Expedicion;
+                string estadoObj = e.ObjetivoCompletado ? "COMPLETADO (+75 EXP)" : $"{e.Progreso}/{e.Meta}";
+                lblObjetivoInfo.Text = $"OBJETIVO: {nombresObj[(int)e.Objetivo]} [{estadoObj}]";
+                lblObjetivoInfo.ForeColor = e.ObjetivoCompletado ? Color.SpringGreen : Color.Gold;
             }
             else
             {
@@ -2303,470 +1866,6 @@ namespace Nexus.UI
             rtbLog.SelectionColor = color;
             rtbLog.AppendText($"[{DateTime.Now:HH:mm:ss}] > {mensaje}\n");
             rtbLog.ScrollToCaret();
-        }
-    }
-
-    // =========================================================================
-    // CLASES DE DOMINIO Y LÓGICA DE NEGOCIO (PRESERVADAS + ESTADÍSTICAS C#)
-    // =========================================================================
-    public enum Anomalia
-    {
-        Tiempo,
-        Espacio,
-        Mente,
-        Silencio
-    }
-
-    public enum EstadoIris
-    {
-        Dormida,
-        Acechando,
-        InvasionCritica
-    }
-
-    public class Entidad
-    {
-        public int VidaMax { get; set; }
-        private int _vida;
-        public int Vida
-        {
-            get { return _vida; }
-            set { _vida = value < 0 ? 0 : (value > VidaMax ? VidaMax : value); }
-        }
-        public int DañoBase { get; set; }
-    }
-
-    public class Usuario : Entidad
-    {
-        public string Nombre { get; set; }
-        public int Edad { get; set; }
-        public int EnergiaMax { get; set; }
-        private int _energia;
-        public int Energia
-        {
-            get { return _energia; }
-            set { _energia = value >= EnergiaMax ? EnergiaMax : (value < 0 ? 0 : value); }
-        }
-        public int Nivel { get; set; }
-        private int _experiencia;
-        public int Experiencia
-        {
-            get { return _experiencia; }
-            set
-            {
-                if (value >= 100)
-                {
-                    this.Nivel += (value / 100);
-                    this.PuntosProficiencia += (value / 100);
-                    _experiencia = (value % 100);
-                }
-                else { _experiencia = value; }
-            }
-        }
-        public int CapacidadInventario { get; set; }
-        public List<Objeto> Inventario { get; set; }
-        public int BolsaFragmentos { get; set; }
-        public int Restos { get; set; }
-        public List<string> Observaciones { get; set; }
-
-        public int PuntosProficiencia { get; set; }
-        public int UpgradesInv { get; set; }
-        public int UpgradesVida { get; set; }
-        public int UpgradesEnergia { get; set; }
-
-        // Estadísticas del módulo didáctico C# (compatibles con JSON antiguos)
-        public int PreguntasCSharpRespondidas { get; set; } = 0;
-        public int PreguntasCSharpAcertadas { get; set; } = 0;
-
-        public Usuario()
-        {
-            Inventario = new List<Objeto>();
-            Observaciones = new List<string>();
-        }
-
-        public Usuario(string nombre, int edad)
-        {
-            Nombre = nombre;
-            Edad = edad;
-            EnergiaMax = 10;
-            Energia = EnergiaMax;
-            Nivel = 1;
-            Experiencia = 0;
-            CapacidadInventario = 3;
-            Inventario = new List<Objeto> { new Objeto() };
-            VidaMax = 100;
-            Vida = VidaMax;
-            DañoBase = 10;
-            BolsaFragmentos = 0;
-            Restos = 0;
-            Observaciones = new List<string>();
-            PuntosProficiencia = 0;
-            UpgradesInv = 0;
-            UpgradesVida = 0;
-            UpgradesEnergia = 0;
-            PreguntasCSharpRespondidas = 0;
-            PreguntasCSharpAcertadas = 0;
-        }
-
-        public bool RecogerObjeto(Objeto nuevoObjeto)
-        {
-            if (Inventario.Count < CapacidadInventario)
-            {
-                Inventario.Add(nuevoObjeto);
-                return true;
-            }
-            return false;
-        }
-
-        public void DescartarObjeto(Objeto objetoRoto) => Inventario.Remove(objetoRoto);
-        public void LimpiarObservaciones() => Observaciones.Clear();
-
-        public int CalcularCosto(int nivelMejora)
-        {
-            int[] costos = { 1, 1, 2, 3, 5 };
-            return nivelMejora < costos.Length ? costos[nivelMejora] : 5;
-        }
-    }
-
-    public class Enemigo : Entidad
-    {
-        public string Nombre { get; private set; }
-        public int ProbabilidadEscape { get; private set; }
-
-        public Enemigo()
-        {
-            Random rnd = new Random();
-            string[] nombres = { "Glitch-Arácnido", "Dron Corrupto", "Sombra Cuántica", "Espectro Viral" };
-            Nombre = nombres[rnd.Next(nombres.Length)];
-            VidaMax = rnd.Next(40, 61);
-            Vida = VidaMax;
-            DañoBase = rnd.Next(10, 16);
-            ProbabilidadEscape = rnd.Next(30, 81);
-        }
-    }
-
-    public class EntidadIris
-    {
-        public string NombreFragmento { get; private set; }
-        public EstadoIris EstadoActual { get; private set; }
-        public int NivelAmenaza { get; private set; }
-        public int VecesRepelida { get; private set; }
-
-        public EntidadIris(string designacion)
-        {
-            NombreFragmento = $"I.R.I.S. [{designacion}]";
-            EstadoActual = EstadoIris.Dormida;
-            NivelAmenaza = 0;
-            VecesRepelida = 0;
-        }
-
-        public void EscanearVulnerabilidad(Realidad realidadActual, out string mensajeAlerta)
-        {
-            mensajeAlerta = "";
-            if (realidadActual.Estabilidad > 50)
-            {
-                EstadoActual = EstadoIris.Dormida;
-                NivelAmenaza = 0;
-            }
-            else if (realidadActual.Estabilidad > 20 && realidadActual.Estabilidad <= 50)
-            {
-                EstadoActual = EstadoIris.Acechando;
-                NivelAmenaza = 50;
-                if (new Random().Next(0, 100) < 12)
-                {
-                    mensajeAlerta = $"[ALERTA DE RED]: El fragmento {NombreFragmento} te está observando desde las sombras...";
-                }
-            }
-            else
-            {
-                EstadoActual = EstadoIris.InvasionCritica;
-                NivelAmenaza = 100;
-            }
-        }
-
-        public void Repeler()
-        {
-            VecesRepelida++;
-            EstadoActual = EstadoIris.Acechando;
-            NivelAmenaza = 50;
-        }
-    }
-
-    public class Realidad
-    {
-        public static List<Realidad> ListaRealidades { get; private set; } = new List<Realidad>();
-        private static readonly string[] nombresMundos = { "Abismo", "Nether", "Limbo", "Horizonte", "Vacío", "Cosmos", "Nexo", "Núcleo", "Dominio", "Sector", "Sistema", "Anillo", "Bucle", "Ecosistema", "Refugio", "Santuario", "Origen", "Plano", "Vértice", "Edén", "Páramo", "Desierto", "Glaciar", "Purgatorio", "Inframundo", "Cúmulo", "Fragmento", "Vestigio", "Retazo", "Océano", "Continente", "Cráter", "Monolito", "Laberinto", "Portal", "Espejismo", "Eón", "Reino", "Imperio", "Paraíso", "Infierno", "Bastión", "Fuerte", "Castillo", "Palacio", "Templo", "Mausoleo", "Cementerio", "Bosque", "Pantano", "Archipiélago", "Satélite", "Asteroide", "Planeta", "Meteoro", "Cometa", "Sol", "Agujero", "Cénit", "Nadir", "Crepúsculo", "Ocaso", "Amanecer", "Multiverso", "Microcosmos", "Macrocosmos", "Holograma", "Simulador", "Servidor", "Nodo", "Puerto", "Enlace", "Espectro", "Fantasma", "Esqueleto", "Coliseo", "Engranaje", "Mecanismo", "Motor", "Reactor", "Generador", "Faro", "Centinela", "Guardián", "Vigilante", "Peregrino", "Exilio", "Destierro", "Umbral", "Precipicio", "Risco", "Cañón", "Valle", "Monte", "Pico", "Foso", "Pozo", "Letargo", "Cristal", "Prisma" };
-        private static readonly string[] adjetivos = { "Olvidado", "Sangriento", "Oscuro", "Luminoso", "Roto", "Eterno", "Infinito", "Fragmentado", "Perdido", "Oculto", "Silencioso", "Carmesí", "Dorado", "Metálico", "Cuántico", "Cibernético", "Arcano", "Místico", "Profundo", "Letal", "Tóxico", "Mutante", "Primigenio", "Desolado", "Sombrío", "Gélido", "Ardiente", "Ceniciento", "Corrupto", "Purificado", "Maldito", "Bendito", "Sagrado", "Profano", "Radiactivo", "Mecánico", "Orgánico", "Sintético", "Virtual", "Digital", "Analógico", "Astral", "Cósmico", "Estelar", "Solar", "Lunar", "Galáctico", "Dimensional", "Espectral", "Fantasmal", "Invisible", "Intangible", "Cristalino", "Vítreo", "Pétreo", "Férreo", "Óseo", "Carnoso", "Sanguinolento", "Putrefacto", "Marchito", "Floreciente", "Vívido", "Opaco", "Traslúcido", "Resplandeciente", "Cegador", "Tenebroso", "Lúgubre", "Macabro", "Siniestro", "Grotesco", "Sublime", "Majestuoso", "Imponente", "Colosal", "Titánico", "Enano", "Microscópico", "Infinitesimal", "Absoluto", "Relativo", "Paradójico", "Caótico", "Ordenado", "Lineal", "Cíclico", "Espiral", "Fracturado", "Intacto", "Virgen", "Inexplorado", "Conocido", "Desconocido", "Aislado", "Conectado", "Entrelazado", "Superpuesto", "Invertido", "Distorsionado" };
-
-        public string Nombre { get; set; }
-        private int _estabilidad;
-        public int Estabilidad
-        {
-            get { return _estabilidad; }
-            set { _estabilidad = value >= 100 ? 100 : (value <= 0 ? 0 : value); }
-        }
-        public Anomalia Anomalia { get; set; }
-        public bool Extraida { get; set; }
-        public bool Cartografiada { get; set; }
-        public int CoordenadaX { get; set; }
-        public int CoordenadaY { get; set; }
-
-        [JsonIgnore]
-        public char[,] MapaLocal { get; private set; }
-        [JsonIgnore]
-        public int CadeteStartX { get; private set; }
-        [JsonIgnore]
-        public int CadeteStartY { get; private set; }
-
-        public int AnchoMapa { get; } = 40;
-        public int AltoMapa { get; } = 20;
-
-        public Realidad()
-        {
-            Random rndRealidad = new Random();
-            this.Nombre = $"{nombresMundos[rndRealidad.Next(nombresMundos.Length)]} {adjetivos[rndRealidad.Next(adjetivos.Length)]}";
-            this.Estabilidad = rndRealidad.Next(30, 70);
-            this.Anomalia = (Anomalia)rndRealidad.Next(0, 4);
-            ListaRealidades.Add(this);
-            Extraida = false;
-            Cartografiada = false;
-            CoordenadaX = -1;
-            CoordenadaY = -1;
-
-            ConstruirMapaBase();
-        }
-
-        public void InicializarMapaSiNoExiste()
-        {
-            if (MapaLocal == null)
-                ConstruirMapaBase();
-        }
-
-        private void ConstruirMapaBase()
-        {
-            Random rndRealidad = new Random();
-            MapaLocal = new char[AltoMapa, AnchoMapa];
-            for (int y = 0; y < AltoMapa; y++)
-                for (int x = 0; x < AnchoMapa; x++)
-                    MapaLocal[y, x] = '·';
-
-            char[] ruidoBorde = { '█', '▓', '▒', '░' };
-            for (int y = 0; y < AltoMapa; y++)
-            {
-                for (int x = 0; x < AnchoMapa; x++)
-                {
-                    int distX = Math.Min(x, AnchoMapa - 1 - x);
-                    int distY = Math.Min(y, AltoMapa - 1 - y);
-                    int distAlBorde = Math.Min(distX, distY);
-                    if (distAlBorde < 4 && rndRealidad.Next(100) < (90 - (distAlBorde * 20)))
-                        MapaLocal[y, x] = ruidoBorde[Math.Min(distAlBorde, 3)];
-                }
-            }
-
-            int baseRx, baseRy;
-            do
-            {
-                baseRx = rndRealidad.Next(4, AnchoMapa - 4);
-                baseRy = rndRealidad.Next(4, AltoMapa - 4);
-            } while (MapaLocal[baseRy, baseRx] != '·');
-
-            MapaLocal[baseRy, baseRx] = '☗';
-            CadeteStartX = baseRx;
-            CadeteStartY = baseRy;
-        }
-
-        public void RellenarEntidadesLocales(int nivelJugador)
-        {
-            InicializarMapaSiNoExiste();
-            Random rnd = new Random();
-            for (int y = 0; y < AltoMapa; y++)
-            {
-                for (int x = 0; x < AnchoMapa; x++)
-                {
-                    char c = MapaLocal[y, x];
-                    if (c == '☖' || c == '಄' || c == '♡' || c == '▤' || c == 'Ж' || c == 'Φ' || c == '?')
-                        MapaLocal[y, x] = '·';
-                }
-            }
-
-            void ColocarEntidad(char simbolo, int cantidad)
-            {
-                for (int i = 0; i < cantidad; i++)
-                {
-                    int rx, ry;
-                    do
-                    {
-                        rx = rnd.Next(3, AnchoMapa - 3);
-                        ry = rnd.Next(3, AltoMapa - 3);
-                    } while (MapaLocal[ry, rx] != '·');
-                    MapaLocal[ry, rx] = simbolo;
-                }
-            }
-
-            ColocarEntidad('☖', rnd.Next(1, 4));
-            ColocarEntidad('಄', rnd.Next(2, 5));
-            ColocarEntidad('♡', rnd.Next(2, 5));
-            ColocarEntidad('▤', rnd.Next(4, 7));
-            ColocarEntidad('Ж', rnd.Next(5 + nivelJugador, 8 + (nivelJugador * 2)));
-            ColocarEntidad('Φ', rnd.Next(4, 8));
-            ColocarEntidad('?', rnd.Next(2, 6));
-        }
-    }
-
-    public class AtlasRealidades
-    {
-        public static int alto { get; private set; } = 18;
-        public static int ancho { get; private set; } = 12;
-        private static string[,] Atlas = new string[alto, ancho];
-        private static List<(int, int)> CoordenadasOcupadas = new List<(int, int)>();
-
-        public static void GenerarAtlas()
-        {
-            for (int i = 0; i < alto; i++)
-                for (int j = 0; j < ancho; j++)
-                    Atlas[i, j] = "[ ]";
-        }
-
-        public static void ActualizarAtlas()
-        {
-            CoordenadasOcupadas.Clear();
-            GenerarAtlas();
-            Random rnd = new Random();
-
-            foreach (Realidad realidad in Realidad.ListaRealidades)
-            {
-                int mitadX = alto / 2;
-                int mitadY = ancho / 2;
-
-                if (realidad.Extraida)
-                {
-                    if (realidad.CoordenadaX == -1)
-                    {
-                        bool coordenadaValida = false;
-                        int x = 0, y = 0;
-                        do
-                        {
-                            switch (realidad.Anomalia)
-                            {
-                                case Anomalia.Tiempo: x = rnd.Next(0, mitadX); y = rnd.Next(mitadY, ancho); break;
-                                case Anomalia.Espacio: x = rnd.Next(0, mitadX); y = rnd.Next(0, mitadY); break;
-                                case Anomalia.Mente: x = rnd.Next(mitadX, alto); y = rnd.Next(0, mitadY); break;
-                                case Anomalia.Silencio: x = rnd.Next(mitadX, alto); y = rnd.Next(mitadY, ancho); break;
-                            }
-                            if (!CoordenadasOcupadas.Contains((x, y)))
-                            {
-                                coordenadaValida = true;
-                                realidad.CoordenadaX = x;
-                                realidad.CoordenadaY = y;
-                            }
-                        } while (!coordenadaValida);
-                    }
-                    CoordenadasOcupadas.Add((realidad.CoordenadaX, realidad.CoordenadaY));
-                    Atlas[realidad.CoordenadaX, realidad.CoordenadaY] = "[*]";
-                }
-                else
-                {
-                    for (int i = 0; i < 4; i++)
-                    {
-                        bool coordenadaValida = false;
-                        int x = 0, y = 0;
-                        do
-                        {
-                            if (i == 1) { x = rnd.Next(0, mitadX); y = rnd.Next(0, mitadY); }
-                            else if (i == 0) { x = rnd.Next(0, mitadX); y = rnd.Next(mitadY, ancho); }
-                            else if (i == 2) { x = rnd.Next(mitadX, alto); y = rnd.Next(0, mitadY); }
-                            else { x = rnd.Next(mitadX, alto); y = rnd.Next(mitadY, ancho); }
-
-                            if (!CoordenadasOcupadas.Contains((x, y)))
-                            {
-                                coordenadaValida = true;
-                                CoordenadasOcupadas.Add((x, y));
-                            }
-                        } while (!coordenadaValida);
-                        Atlas[x, y] = "[?]";
-                    }
-                }
-            }
-        }
-
-        public static string ObtenerSimboloLimpio(int fila, int columna) => Atlas[fila, columna];
-    }
-
-    public class DatosPartida
-    {
-        public Usuario Jugador { get; set; }
-        public Realidad RealidadActual { get; set; }
-    }
-
-    public class Objeto
-    {
-        private static readonly object[,] Catalogo =
-        {
-            // ANOMALÍA: TIEMPO
-            { "Reloj de Arena Invertido", Anomalia.Tiempo, "La arena fluye hacia arriba, revirtiendo el decaimiento temporal en tu sector de la realidad.", 3 },
-            { "Cronómetro Fracturado", Anomalia.Tiempo, "Al presionarlo, congelas los ciclos temporales a tu alrededor por unos instantes cruciales.", 2 },
-            { "Péndulo de Newton", Anomalia.Tiempo, "Absorbe la energía cinética de un flujo de tiempo acelerado y estabiliza la simulación.", 4 },
-            { "Metrónomo Mecánico", Anomalia.Tiempo, "Su tic-tac rítmico interrumpe las paradojas y restaura el flujo normal de los segundos.", 3 },
-            { "Calendario Perpetuo", Anomalia.Tiempo, "Un disco antiguo que ancla tu existencia al 'presente absoluto', evitando que te pierdas en ecos del pasado.", 2 },
-            { "Brújula de Épocas", Anomalia.Tiempo, "Sus agujas no apuntan al norte, sino al 'ahora', guiándote a través de las distorsiones del reloj.", 2 },
-            { "Engranaje de Bronce", Anomalia.Tiempo, "Un remanente de una máquina del tiempo fallida; emitir su pulso ralentiza la realidad.", 1 },
-            { "Reloj de Bolsillo Oxidado", Anomalia.Tiempo, "Aunque no funciona, tenerlo cerca estabiliza mágicamente las fluctuaciones temporales de NEXUS.", 3 },
-            { "Reliquia del Mañana", Anomalia.Tiempo, "Un objeto que aún no ha sido creado. Su sola existencia fuerza a la línea de tiempo a corregirse.", 1 },
-            { "Diapasón de Cronos", Anomalia.Tiempo, "Emite una frecuencia que hace vibrar el tiempo mismo, desenredando nudos temporales peligrosos.", 2 },
-
-            // ANOMALÍA: ESPACIO
-            { "Compás Dorado", Anomalia.Espacio, "Mide distancias imposibles, permitiendo encontrar la salida de espacios hiperdimensionales.", 3 },
-            { "Mapa en Blanco", Anomalia.Espacio, "La tinta aparece sola, delineando la topografía cambiante de realidades inestables.", 2 },
-            { "Astrolabio Cuántico", Anomalia.Espacio, "Alinea tu posición con estrellas virtuales, anclando tu presencia física en un solo lugar.", 4 },
-            { "Tiza de Plomo", Anomalia.Espacio, "Permite trazar puertas en superficies sólidas para evadir los dobleces espaciales infinitos.", 3 },
-            { "Caleidoscopio Roto", Anomalia.Espacio, "Al mirar por él, las dimensiones superpuestas se colapsan en una sola perspectiva clara.", 2 },
-            { "Prisma de Gravedad", Anomalia.Espacio, "Invierte y normaliza la gravedad local, salvándote de bucles espaciales infinitos.", 1 },
-            { "Sextante Ciego", Anomalia.Espacio, "Te guía a través de las distorsiones de la realidad sin necesidad de depender de tus ojos.", 3 },
-            { "Orbe de Contención", Anomalia.Espacio, "Una esfera pesada que evita que el espacio a tu alrededor se expanda o encoja infinitamente.", 2 },
-            { "Hilo de Ariadna", Anomalia.Espacio, "Un cable luminoso que se despliega para que no te pierdas en los laberintos geométricos de la simulación.", 3 },
-            { "Lente de Distorsión", Anomalia.Espacio, "Filtra la luz curvada de la anomalía, revelando la estructura real del universo que pisas.", 2 },
-
-            // ANOMALÍA: MENTE
-            { "Diario Sin Nombre", Anomalia.Mente, "Al leer sus páginas vacías, tu memoria se reescribe y la locura retrocede.", 3 },
-            { "Gafas de Plomo", Anomalia.Mente, "Bloquean las alucinaciones inducidas por la realidad, manteniendo tu percepción intacta.", 4 },
-            { "Tótem de Equilibrio", Anomalia.Mente, "Una pequeña peonza. Si cae, sabes que lo que estás viendo es falso, aferrando tu mente a la verdad.", 2 },
-            { "Espejo Empañado", Anomalia.Mente, "Refleja tu verdadero yo sin filtros, disipando las ilusiones implantadas en tu córtex.", 3 },
-            { "Caja de Música a Cuerda", Anomalia.Mente, "Su melodía simple y análoga ahoga los susurros oscuros de la anomalía mental.", 2 },
-            { "Cáliz de la Memoria", Anomalia.Mente, "Contiene un líquido que restaura los recuerdos que la anomalía IRIS intentó borrarte.", 1 },
-            { "Libro de Geometría", Anomalia.Mente, "El orden estricto de las matemáticas en sus páginas ancla tu cerebro a la realidad lógica.", 3 },
-            { "Fotografía Quemada", Anomalia.Mente, "Un recuerdo de tu vida real que te recuerda quién eres, reforzando tu voluntad.", 2 },
-            { "Casco Aislante", Anomalia.Mente, "Previene que la estática mental generada por NEXUS fría tus sinapsis neuronales.", 3 },
-            { "Píldora Placebo", Anomalia.Mente, "No hace absolutamente nada, pero tu fe en ella cura tu psique instantáneamente.", 1 },
-
-            // ANOMALÍA: SILENCIO
-            { "Flauta de Hueso", Anomalia.Silencio, "Su silbido agudo rompe las burbujas de vacío acústico en el ambiente.", 3 },
-            { "Campana de Bronce", Anomalia.Silencio, "Un solo repique genera ondas de choque que destrozan la anomalía del silencio absoluto.", 2 },
-            { "Caja de Truenos", Anomalia.Silencio, "Altera la presión del aire creando un estruendo que hace vibrar la realidad muerta.", 1 },
-            { "Diapasón Resonante", Anomalia.Silencio, "Vibra sin cesar, dándote un punto de referencia vital cuando no puedes escuchar tu propia voz.", 4 },
-            { "Gramófono Portátil", Anomalia.Silencio, "Reproduce estática a un volumen ensordecedor para ahogar el vacío inminente.", 2 },
-            { "Silbato de Alta Frecuencia", Anomalia.Silencio, "Inaudible para los humanos, pero desestabiliza las bolsas de mutismo de la red.", 3 },
-            { "Rocas Rítmicas", Anomalia.Silencio, "Un par de piedras que al chocar generan ecos infinitos, rompiendo la privación sensorial.", 3 },
-            { "Reloj de Alarma Roto", Anomalia.Silencio, "Su timbre suena de manera errática, inyectando ruido blanco donde la realidad ha perdido su sonido.", 2 },
-            { "Sonajero de Cobre", Anomalia.Silencio, "Desgarra el velo del silencio y restaura las ondas sonoras en un radio cercano.", 3 },
-            { "Eco Enfrascado", Anomalia.Silencio, "Al romper el frasco, libera un ruido guardado durante eones que destruye la anomalía al instante.", 1 }
-        };
-
-        public string Nombre { get; set; }
-        public Anomalia Contrarresta { get; set; }
-        public string Descripcion { get; set; }
-        public int Usos { get; set; }
-        public Anomalia Anomalia { get; set; }
-
-        public Objeto()
-        {
-            Random rnd = new Random();
-            this.Anomalia = (Anomalia)rnd.Next(0, 4);
-            int ID = rnd.Next(0, Catalogo.GetLength(0));
-
-            this.Nombre = (string)Catalogo[ID, 0];
-            this.Contrarresta = (Anomalia)Catalogo[ID, 1];
-            this.Descripcion = (string)Catalogo[ID, 2];
-            this.Usos = (int)Catalogo[ID, 3];
         }
     }
 }

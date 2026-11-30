@@ -35,6 +35,7 @@ namespace Nexus.UI
         private NexusButton btnProbarSql;
         private NexusButton btnConfigSql;
         private NexusButton btnMigrarJsonASql;
+        private NexusButton btnAdminPreguntas;
 
         // Controles de Pantalla 2: HUD Superior
         private Panel pnlHud;
@@ -233,6 +234,10 @@ namespace Nexus.UI
             this.btnMigrarJsonASql = CrearBotonEstilizado("MIGRAR PARTIDAS JSON A SQL SERVER", new Rectangle(585, 54, 300, 30), Color.FromArgb(0, 140, 110));
             this.btnMigrarJsonASql.Font = new Font("Consolas", 8.5F, FontStyle.Bold);
 
+            this.btnAdminPreguntas = CrearBotonEstilizado("ADMINISTRAR PREGUNTAS", new Rectangle(645, 96, 240, 34), Color.FromArgb(120, 80, 40));
+            this.btnAdminPreguntas.Font = new Font("Consolas", 8.5F, FontStyle.Bold);
+            this.btnAdminPreguntas.Enabled = false; // Requiere modo SQL y permiso de editor.
+
             this.lblDetalleMotor = new Label
             {
                 Text = "Conexión objetivo: .\\SQLEXPRESS | Base: NexusDB (6 tablas 3FN, transacciones ACID, ADO.NET puro)\nPara inicializar la BD relacional: powershell -ExecutionPolicy Bypass -File .\\database\\run_scripts.ps1",
@@ -246,12 +251,13 @@ namespace Nexus.UI
                 this.rbPersistenciaJson, this.rbPersistenciaSql,
                 this.btnProbarSql, this.btnConfigSql,
                 this.lblEstadoSql, this.btnMigrarJsonASql,
-                this.lblDetalleMotor
+                this.btnAdminPreguntas, this.lblDetalleMotor
             });
 
             this.btnProbarSql.Icono = IconoBoton.Rayo;
             this.btnConfigSql.Icono = IconoBoton.Engranaje;
             this.btnMigrarJsonASql.Icono = IconoBoton.Sincronizar;
+            this.btnAdminPreguntas.Icono = IconoBoton.Engranaje;
             this.btnCargarPerfil.Icono = IconoBoton.Reproducir;
             this.btnPurgarPerfil.Icono = IconoBoton.Cruz;
 

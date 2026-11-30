@@ -61,7 +61,7 @@ namespace Nexus.UI.Audio
         /// <summary>Instancia compartida por la aplicación (se usa solo desde el hilo de UI).</summary>
         public static NexusAudioService Actual => actual ??= new NexusAudioService(
             Path.Combine(AppContext.BaseDirectory, "Assets", "Audio"),
-            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "NEXUS", "audio.json"));
+            Path.Combine(Nexus.Core.Persistence.NexusPaths.Raiz, "audio.json"));
 
         private readonly string rutaPreferencias;
         private readonly Preferencias preferencias;

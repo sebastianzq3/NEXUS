@@ -1,59 +1,64 @@
 ﻿<#
 .SYNOPSIS
-    Script de automatización para la creación y despliegue de la Base de Datos NexusDB en Microsoft SQL Server.
+    Crea o actualiza la base de datos NexusDB en Microsoft SQL Server.
 .DESCRIPTION
-    Ejecuta en secuencia los scripts SQL versionados para el proyecto NEXUS (Hito 4 - UNIFRANZ).
-    Permite reproducir la persistencia relacional desde un clon limpio con una sola instrucción.
+    Ejecuta en orden los scripts del proyecto con la cuenta de Windows actual.
+    No elimina datos: se puede repetir para actualizar una instalación existente.
 .PARAMETER ServerInstance
     Nombre o instancia del servidor SQL Server (por defecto: .\SQLEXPRESS).
+.PARAMETER Reset
+    BORRA todas las tablas antes de crearlas (solo desarrollo). Pide confirmación.
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\database\run_scripts.ps1
     powershell -ExecutionPolicy Bypass -File .\database\run_scripts.ps1 -ServerInstance "localhost"
 #>
 
 param(
-    [string]$ServerInstance = ".\SQLEXPRESS"
+    [string]$ServerInstance = ".\SQLEXPRESS",
+    [switch]$Reset
 )
 
 Write-Host "==========================================================================" -ForegroundColor Cyan
-Write-Host "  NEXUS - DESPLIEGUE AUTOMÁTICO DE BASE DE DATOS SQL SERVER (HITO 4)" -ForegroundColor Cyan
+Write-Host "  NEXUS - DESPLIEGUE DE BASE DE DATOS SQL SERVER" -ForegroundColor Cyan
 Write-Host "==========================================================================" -ForegroundColor Cyan
 Write-Host "Servidor destino : $ServerInstance" -ForegroundColor Yellow
-Write-Host "Directorio scripts: $PSScriptRoot" -ForegroundColor Yellow
 Write-Host ""
 
 $archivosSql = @(
     "01_create_database.sql",
     "02_create_tables.sql",
     "03_stored_procedures.sql",
-    "04_seed_questions.sql"
+    "04_seed_questions.sql",
+    "06_security.sql"
 )
 
-$errores = 0
+if ($Reset) {
+    $respuesta = Read-Host "Se BORRARAN todas las partidas de NexusDB en $ServerInstance. Escribe BORRAR para continuar"
+    if ($respuesta -cne "BORRAR") {
+        Write-Host "Operación cancelada." -ForegroundColor Yellow
+        exit 1
+    }
+    $archivosSql = @("01_create_database.sql", "reset_database.sql") + $archivosSql[1..($archivosSql.Count - 1)]
+}
 
 foreach ($archivo in $archivosSql) {
     $ruta = Join-Path $PSScriptRoot $archivo
-    if (Test-Path $ruta) {
-        Write-Host "► Ejecutando [$archivo]..." -ForegroundColor Green
-        & sqlcmd -S $ServerInstance -E -C -f 65001 -i $ruta
-        if ($LASTEXITCODE -ne 0) {
-            Write-Host "✖ Error al ejecutar $archivo (Código: $LASTEXITCODE)" -ForegroundColor Red
-            $errores++
-            break
-        }
-    } else {
+    if (-not (Test-Path $ruta)) {
         Write-Host "✖ No se encontró el archivo: $ruta" -ForegroundColor Red
-        $errores++
-        break
+        exit 1
+    }
+
+    Write-Host "► Ejecutando [$archivo]..." -ForegroundColor Green
+    # -b detiene ante el primer error; -I activa QUOTED_IDENTIFIER; -f 65001 lee UTF-8.
+    & sqlcmd -S $ServerInstance -E -C -b -I -f 65001 -i $ruta
+    if ($LASTEXITCODE -ne 0) {
+        Write-Host "✖ Error al ejecutar $archivo (código $LASTEXITCODE)." -ForegroundColor Red
+        exit 1
     }
 }
 
 Write-Host ""
-if ($errores -eq 0) {
-    Write-Host "✔ Base de datos NexusDB configurada y poblada exitosamente." -ForegroundColor Green
-    Write-Host "  Cadena de conexión recomendada:" -ForegroundColor Gray
-    Write-Host "  Server=$ServerInstance;Database=NexusDB;Trusted_Connection=True;TrustServerCertificate=True;" -ForegroundColor White
-} else {
-    Write-Host "✖ Ocurrieron errores durante el despliegue de NexusDB." -ForegroundColor Red
-}
+Write-Host "✔ Base de datos NexusDB lista." -ForegroundColor Green
+Write-Host "  Cadena de conexión para este equipo:" -ForegroundColor Gray
+Write-Host "  Server=$ServerInstance;Database=NexusDB;Trusted_Connection=True;TrustServerCertificate=True;" -ForegroundColor White
 Write-Host "==========================================================================" -ForegroundColor Cyan

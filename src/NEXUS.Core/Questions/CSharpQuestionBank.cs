@@ -1,19 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
+using System.Linq;
 
-namespace Nexus.UI
+namespace Nexus.Core
 {
-    public class PreguntaCSharp
-    {
-        public string Categoria { get; set; }
-        public string Enunciado { get; set; }
-        public string CodigoEjemplo { get; set; }
-        public string[] Opciones { get; set; }
-        public int IndiceCorrecto { get; set; }
-        public string Explicacion { get; set; }
-        public string Dificultad { get; set; }
-    }
-
     public class CSharpQuestionBank
     {
         private readonly List<PreguntaCSharp> todasLasPreguntas;
@@ -27,15 +17,22 @@ namespace Nexus.UI
             RellenarYBarajarCola();
         }
 
-        public void CargarPreguntasDesdeLista(List<PreguntaCSharp> nuevas)
+        /// <summary>Cantidad de preguntas disponibles en el banco.</summary>
+        public int Total => todasLasPreguntas.Count;
+
+        public void CargarPreguntasDesdeLista(IEnumerable<PreguntaCSharp> nuevas)
         {
-            if (nuevas != null && nuevas.Count > 0)
-            {
-                todasLasPreguntas.Clear();
-                todasLasPreguntas.AddRange(nuevas);
-                RellenarYBarajarCola();
-            }
+            List<PreguntaCSharp> validas = nuevas?.Where(p => p != null && p.EsValida()).ToList();
+            if (validas == null || validas.Count == 0) return;
+
+            todasLasPreguntas.Clear();
+            todasLasPreguntas.AddRange(validas);
+            ultimaPregunta = null;
+            RellenarYBarajarCola();
         }
+
+        /// <summary>Vuelve a las preguntas incluidas en la aplicación.</summary>
+        public void RestaurarBancoLocal() => CargarPreguntasDesdeLista(CrearBancoInicial());
 
         public PreguntaCSharp ObtenerSiguientePregunta()
         {
@@ -73,7 +70,7 @@ namespace Nexus.UI
                 colaBarajada.Enqueue(p);
         }
 
-        private List<PreguntaCSharp> CrearBancoInicial()
+        private static List<PreguntaCSharp> CrearBancoInicial()
         {
             return new List<PreguntaCSharp>
             {

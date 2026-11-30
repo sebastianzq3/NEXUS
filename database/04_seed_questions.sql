@@ -1,14 +1,12 @@
--- ============================================================================
+﻿-- ============================================================================
 -- PROYECTO: NEXUS - SISTEMA DE SIMULACIÓN Y GESTIÓN MULTIVERSAL
 -- ASIGNATURA: PROGRAMACIÓN II - UNIFRANZ COCHABAMBA
 -- AUTOR: SEBASTIÁN ZUBIETA QUIROGA
 -- SCRIPT 04: CARGA INICIAL DE PREGUNTAS DIDÁCTICAS DE C# (28 PREGUNTAS)
+-- Solo inserta las que faltan: respeta las preguntas editadas o desactivadas.
 -- ============================================================================
 
 USE [NexusDB];
-GO
-
-DELETE FROM dbo.T_Preguntas_CSharp;
 GO
 
 SET IDENTITY_INSERT dbo.T_Preguntas_CSharp ON;
@@ -17,9 +15,10 @@ GO
 -- ============================================================================
 -- CATEGORÍA 1: SINTAXIS Y TIPOS DE DATOS (7 PREGUNTAS)
 -- ============================================================================
-INSERT INTO dbo.T_Preguntas_CSharp 
+INSERT INTO dbo.T_Preguntas_CSharp
 (PK_PreguntaId, Categoria, Dificultad, Enunciado, CodigoEjemplo, OpcionA, OpcionB, OpcionC, OpcionD, IndiceCorrecto, Explicacion, Activa)
-VALUES
+SELECT v.*
+FROM (VALUES
 (1, N'Sintaxis y Tipos de Datos', N'Básico',
  N'¿Qué tipo de dato infiere el compilador para la variable ''energia'' al usar ''var''?',
  N'var energia = 10;',
@@ -63,14 +62,17 @@ readonly string id = Guid.NewGuid().ToString();',
  N'¿Qué tipo numérico de C# es el recomendado para cálculos financieros o monetarios exactos?',
  NULL,
  N'float', N'double', N'decimal', N'long',
- 2, N'''decimal'' usa representación en base 10 de 128 bits, evitando los pequeños errores de redondeo binario propios de float y double.', 1);
+ 2, N'''decimal'' usa representación en base 10 de 128 bits, evitando los pequeños errores de redondeo binario propios de float y double.', 1)
+) AS v (PK_PreguntaId, Categoria, Dificultad, Enunciado, CodigoEjemplo, OpcionA, OpcionB, OpcionC, OpcionD, IndiceCorrecto, Explicacion, Activa)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.T_Preguntas_CSharp t WHERE t.PK_PreguntaId = v.PK_PreguntaId);
 
 -- ============================================================================
 -- CATEGORÍA 2: PROGRAMACIÓN ORIENTADA A OBJETOS (7 PREGUNTAS)
 -- ============================================================================
-INSERT INTO dbo.T_Preguntas_CSharp 
+INSERT INTO dbo.T_Preguntas_CSharp
 (PK_PreguntaId, Categoria, Dificultad, Enunciado, CodigoEjemplo, OpcionA, OpcionB, OpcionC, OpcionD, IndiceCorrecto, Explicacion, Activa)
-VALUES
+SELECT v.*
+FROM (VALUES
 (8, N'Programación Orientada a Objetos', N'Básico',
  N'¿Cómo funciona la herencia de clases e interfaces en C#?',
  N'class Usuario : Entidad, IGuardable, ICombate { }',
@@ -112,14 +114,17 @@ public override void Atacar() { }',
  N'¿Por qué suele añadirse un constructor vacío ''public Usuario() { }'' al usar System.Text.Json?',
  N'public Usuario() { Inventario = new List<Objeto>(); }',
  N'Porque C# prohíbe tener constructores con parámetros', N'Para que el programa compile más rápido', N'Para que el deserializador JSON pueda instanciar el objeto y llenar sus propiedades', N'Para eliminar la necesidad de usar propiedades públicas',
- 2, N'Por defecto, JsonSerializer.Deserialize busca un constructor público sin parámetros para crear el objeto y luego asignar cada propiedad desde el JSON.', 1);
+ 2, N'Por defecto, JsonSerializer.Deserialize busca un constructor público sin parámetros para crear el objeto y luego asignar cada propiedad desde el JSON.', 1)
+) AS v (PK_PreguntaId, Categoria, Dificultad, Enunciado, CodigoEjemplo, OpcionA, OpcionB, OpcionC, OpcionD, IndiceCorrecto, Explicacion, Activa)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.T_Preguntas_CSharp t WHERE t.PK_PreguntaId = v.PK_PreguntaId);
 
 -- ============================================================================
 -- CATEGORÍA 3: COLECCIONES Y LINQ (7 PREGUNTAS)
 -- ============================================================================
-INSERT INTO dbo.T_Preguntas_CSharp 
+INSERT INTO dbo.T_Preguntas_CSharp
 (PK_PreguntaId, Categoria, Dificultad, Enunciado, CodigoEjemplo, OpcionA, OpcionB, OpcionC, OpcionD, IndiceCorrecto, Explicacion, Activa)
-VALUES
+SELECT v.*
+FROM (VALUES
 (15, N'Colecciones y LINQ', N'Básico',
  N'En ''Queue<EntidadIris>'', ¿qué orden sigue la colección y qué hace el método ''Peek()''?',
  N'Queue<EntidadIris> cola = new Queue<EntidadIris>();
@@ -161,14 +166,17 @@ var actual = cola.Peek();',
  N'¿Cuál es la diferencia principal entre un arreglo ''Objeto[]'' y una ''List<Objeto>''?',
  NULL,
  N'Los arreglos no permiten acceso por índice', N'List<T> solo puede guardar enteros y cadenas', N'El arreglo tiene tamaño fijo; List<T> crece y decrece dinámicamente', N'List<T> no puede recorrerse con foreach',
- 2, N'Un arreglo en C# tiene longitud fija al crearse, mientras que List<T> administra un arreglo interno que se redimensiona automáticamente al usar Add/Remove.', 1);
+ 2, N'Un arreglo en C# tiene longitud fija al crearse, mientras que List<T> administra un arreglo interno que se redimensiona automáticamente al usar Add/Remove.', 1)
+) AS v (PK_PreguntaId, Categoria, Dificultad, Enunciado, CodigoEjemplo, OpcionA, OpcionB, OpcionC, OpcionD, IndiceCorrecto, Explicacion, Activa)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.T_Preguntas_CSharp t WHERE t.PK_PreguntaId = v.PK_PreguntaId);
 
 -- ============================================================================
 -- CATEGORÍA 4: EXCEPCIONES, MEMORIA Y .NET (7 PREGUNTAS)
 -- ============================================================================
-INSERT INTO dbo.T_Preguntas_CSharp 
+INSERT INTO dbo.T_Preguntas_CSharp
 (PK_PreguntaId, Categoria, Dificultad, Enunciado, CodigoEjemplo, OpcionA, OpcionB, OpcionC, OpcionD, IndiceCorrecto, Explicacion, Activa)
-VALUES
+SELECT v.*
+FROM (VALUES
 (22, N'Excepciones, Memoria y .NET', N'Básico',
  N'En un bloque ''try / catch / finally'', ¿cuándo se ejecuta el bloque ''finally''?',
  N'try { Abrir(); } catch { Log(); } finally { Cerrar(); }',
@@ -212,10 +220,12 @@ public char[,] MapaLocal { get; private set; }',
  N'¿Por qué conviene usar ''Path.Combine(carpeta, archivo)'' en lugar de concatenar cadenas con ''+''?',
  N'string ruta = Path.Combine(directorioSaves, "perfil.json");',
  N'Porque crea automáticamente el archivo en el disco', N'Porque valida que el JSON no esté corrupto', N'Porque gestiona separadores de directorio de forma segura y evita barras mal formadas', N'Porque otorga permisos de administrador en Program Files',
- 2, N'Path.Combine inserta el separador correcto del sistema operativo y evita errores comunes por barras faltantes o duplicadas.', 1);
+ 2, N'Path.Combine inserta el separador correcto del sistema operativo y evita errores comunes por barras faltantes o duplicadas.', 1)
+) AS v (PK_PreguntaId, Categoria, Dificultad, Enunciado, CodigoEjemplo, OpcionA, OpcionB, OpcionC, OpcionD, IndiceCorrecto, Explicacion, Activa)
+WHERE NOT EXISTS (SELECT 1 FROM dbo.T_Preguntas_CSharp t WHERE t.PK_PreguntaId = v.PK_PreguntaId);
 
 SET IDENTITY_INSERT dbo.T_Preguntas_CSharp OFF;
 GO
 
-PRINT '[NEXUS-SQL]: 28 preguntas didácticas de C# cargadas exitosamente en T_Preguntas_CSharp.';
+PRINT 'NEXUS-SQL: Catálogo de preguntas de C# verificado en T_Preguntas_CSharp.';
 GO

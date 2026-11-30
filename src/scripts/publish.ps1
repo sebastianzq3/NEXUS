@@ -1,3 +1,18 @@
+﻿<#
+.SYNOPSIS
+    Prueba, publica NEXUS (autónomo, win-x64) y genera el instalador.
+.PARAMETER SinPruebas
+    No ejecuta las pruebas antes de publicar.
+.PARAMETER SinInstalador
+    Solo genera la carpeta publicada.
+.EXAMPLE
+    powershell -ExecutionPolicy Bypass -File .\src\scripts\publish.ps1
+#>
+param(
+    [switch]$SinPruebas,
+    [switch]$SinInstalador
+)
+
 $ErrorActionPreference = "Stop"
 
 $RootDir    = Split-Path -Parent $PSScriptRoot
@@ -10,6 +25,12 @@ Write-Host "==============================================" -ForegroundColor Cya
 
 if (-not (Test-Path $CsprojPath)) {
     throw "No se encontro el proyecto en: $CsprojPath"
+}
+
+if (-not $SinPruebas) {
+    Write-Host "Ejecutando las pruebas automatizadas..." -ForegroundColor Yellow
+    dotnet run --project (Join-Path (Split-Path -Parent $RootDir) "tests\NEXUS.Tests") -c Release
+    if ($LASTEXITCODE -ne 0) { throw "Las pruebas fallaron: no se publica." }
 }
 
 if (Test-Path $OutputDir) {
@@ -52,3 +73,27 @@ foreach ($archivo in $Requeridos) {
 }
 
 Write-Host "`nPublicacion completada exitosamente en: $OutputDir" -ForegroundColor Green
+
+if (-not $SinInstalador) {
+    $iscc = @(
+        "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
+        "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+        "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+        "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+    ) | Where-Object { Test-Path $_ } | Select-Object -First 1
+
+    if (-not $iscc) {
+        Write-Warning "No se encontro Inno Setup: instalalo para generar el instalador."
+        return
+    }
+
+    $iss = Join-Path $RootDir "installer\NEXUS_Setup.iss"
+    & $iscc /Qp $iss
+    if ($LASTEXITCODE -ne 0) { throw "Inno Setup termino con el codigo $LASTEXITCODE." }
+
+    $version = [regex]::Match((Get-Content $iss -Raw), '#define MyAppVersion "([^"]+)"').Groups[1].Value
+    $instalador = Join-Path $RootDir "installer\output\NEXUS_Setup_v$version.exe"
+    $huella = (Get-FileHash -Algorithm SHA256 $instalador).Hash
+    Write-Host "Instalador : $instalador" -ForegroundColor Green
+    Write-Host "SHA-256    : $huella"
+}

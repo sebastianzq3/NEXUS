@@ -114,7 +114,7 @@ namespace Nexus.UI
             Tipo(rbPersistenciaSql, F(9.5f, FontStyle.Bold));
             Ubicar(rbPersistenciaJson, P(14), P(22), P(308), P(28));
             Ubicar(rbPersistenciaSql, P(326), P(22), P(258), P(28));
-            foreach (NexusButton b in new[] { btnProbarSql, btnConfigSql, btnMigrarJsonASql })
+            foreach (NexusButton b in new[] { btnProbarSql, btnConfigSql, btnMigrarJsonASql, btnAdminPreguntas })
                 Tipo(b, F(9f, FontStyle.Bold));
             Ubicar(btnProbarSql, anchoCentro - P(362), P(21), P(172), P(30));
             Ubicar(btnConfigSql, anchoCentro - P(184), P(21), P(172), P(30));
@@ -122,7 +122,8 @@ namespace Nexus.UI
             Ubicar(lblEstadoSql, P(18), P(57), anchoCentro - P(388), P(30));
             Ubicar(btnMigrarJsonASql, anchoCentro - P(362), P(57), P(350), P(30));
             Tipo(lblDetalleMotor, F(8.25f));
-            Ubicar(lblDetalleMotor, P(18), P(95), anchoCentro - P(36), altoPersistencia - P(102));
+            Ubicar(lblDetalleMotor, P(18), P(95), anchoCentro - P(270), altoPersistencia - P(102));
+            Ubicar(btnAdminPreguntas, anchoCentro - P(240), P(100), P(228), P(30));
         }
 
         // =====================================================================

@@ -364,3 +364,5 @@ FodyWeavers.xsd
 
 publish/
 installer/output/
+# Instaladores generados por src/scripts/publish.ps1
+src/installer/output/

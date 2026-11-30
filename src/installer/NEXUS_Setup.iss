@@ -1,10 +1,10 @@
 ; =============================================================================
-; Script de Instalador Inno Setup 6 para NEXUS
+; Script de Instalador Inno Setup (6 o 7) para NEXUS
 ; Autor: Sebastián Zubieta Quiroga
 ; =============================================================================
 
 #define MyAppName "NEXUS"
-#define MyAppVersion "1.0.0"
+#define MyAppVersion "2.0.0"
 #define MyAppPublisher "Sebastián Zubieta Quiroga"
 #define MyAppExeName "NEXUS.exe"
 
@@ -19,8 +19,13 @@ DefaultGroupName={#MyAppName}
 AllowNoIcons=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
+; Permite instalar solo para el usuario actual en equipos sin cuenta administradora.
+PrivilegesRequiredOverridesAllowed=dialog commandline
+; Pide cerrar el juego antes de actualizarlo (mismo nombre que en Program.cs).
+AppMutex=NEXUS-Simulador
+MinVersion=10.0
 OutputDir=output
-OutputBaseFilename=NEXUS_Setup_v1.0
+OutputBaseFilename=NEXUS_Setup_v{#MyAppVersion}
 SetupIconFile=..\NEXUS.UI\Assets\nexus_icon.ico
 UninstallDisplayIcon={app}\{#MyAppExeName}
 UninstallDisplayName={#MyAppName} {#MyAppVersion}

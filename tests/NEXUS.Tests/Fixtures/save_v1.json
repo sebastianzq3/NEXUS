@@ -1,0 +1,52 @@
+{
+  "Jugador": {
+    "Nombre": "Explorador Antiguo",
+    "Edad": 20,
+    "EnergiaMax": 12,
+    "Energia": 11,
+    "Nivel": 1,
+    "Experiencia": 40,
+    "CapacidadInventario": 3,
+    "Inventario": [
+      {
+        "Nombre": "Compás Dorado",
+        "Contrarresta": 1,
+        "Descripcion": "Mide distancias imposibles.",
+        "Usos": 3,
+        "Anomalia": 1
+      },
+      {
+        "Nombre": "Gramófono Portátil",
+        "Contrarresta": 3,
+        "Descripcion": "Reproduce estática.",
+        "Usos": 2,
+        "Anomalia": 0
+      }
+    ],
+    "BolsaFragmentos": 1,
+    "Restos": 1,
+    "Observaciones": [
+      "Gritas con todas tus fuerzas, pero no sale sonido de tu garganta."
+    ],
+    "PuntosProficiencia": 2,
+    "UpgradesInv": 0,
+    "UpgradesVida": 0,
+    "UpgradesEnergia": 1,
+    "PreguntasCSharpRespondidas": 1,
+    "PreguntasCSharpAcertadas": 0,
+    "VidaMax": 100,
+    "Vida": 72,
+    "DañoBase": 10
+  },
+  "RealidadActual": {
+    "Nombre": "Cráter Lineal",
+    "Estabilidad": 65,
+    "Anomalia": 3,
+    "Extraida": false,
+    "Cartografiada": false,
+    "CoordenadaX": -1,
+    "CoordenadaY": -1,
+    "AnchoMapa": 40,
+    "AltoMapa": 20
+  }
+}

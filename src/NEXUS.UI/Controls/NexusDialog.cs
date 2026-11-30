@@ -18,10 +18,10 @@ namespace Nexus.UI.Controls
         private readonly bool exigeRespuesta;
         private bool respondido;
 
-        public static DialogResult Mostrar(string texto, string titulo, MessageBoxButtons botones, MessageBoxIcon icono, NexusSound? sonido = null)
+        public static DialogResult Mostrar(string texto, string titulo, MessageBoxButtons botones, MessageBoxIcon icono, NexusSound? sonido = null, bool preferirNo = false)
         {
             Form propietario = BuscarPropietario();
-            using NexusDialog dialogo = new NexusDialog(texto, titulo, botones, icono);
+            using NexusDialog dialogo = new NexusDialog(texto, titulo, botones, icono, preferirNo);
             dialogo.StartPosition = propietario != null ? FormStartPosition.CenterParent : FormStartPosition.CenterScreen;
             NexusAudioService.Actual.Reproducir(sonido ?? (icono == MessageBoxIcon.Error ? NexusSound.Error : NexusSound.ModalOpen));
             return dialogo.ShowDialog(propietario);
@@ -40,7 +40,7 @@ namespace Nexus.UI.Controls
             return null;
         }
 
-        private NexusDialog(string texto, string titulo, MessageBoxButtons botones, MessageBoxIcon icono)
+        private NexusDialog(string texto, string titulo, MessageBoxButtons botones, MessageBoxIcon icono, bool preferirNo)
         {
             this.icono = icono;
             exigeRespuesta = botones == MessageBoxButtons.YesNo;
@@ -96,10 +96,11 @@ namespace Nexus.UI.Controls
             {
                 NexusButton si = CrearBoton("SÍ", DialogResult.Yes, Color.FromArgb(0, 150, 100), AreaContenido.Width - 310, yBotones);
                 NexusButton no = CrearBoton("NO", DialogResult.No, Color.FromArgb(160, 45, 55), AreaContenido.Width - 160, yBotones);
-                AcceptButton = si;
+                // En acciones destructivas ENTER responde "No".
+                AcceptButton = preferirNo ? no : si;
                 Contenido.Controls.Add(si);
                 Contenido.Controls.Add(no);
-                ActiveControl = si;
+                ActiveControl = preferirNo ? no : si;
             }
             else
             {

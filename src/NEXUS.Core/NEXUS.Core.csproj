@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <AssemblyName>NEXUS.Core</AssemblyName>
+    <RootNamespace>Nexus.Core</RootNamespace>
+    <Product>NEXUS</Product>
+    <Authors>Sebastián Zubieta Quiroga</Authors>
+    <Company>UNIFRANZ - Ingeniería de Sistemas</Company>
+    <Version>2.0.0</Version>
+    <Description>Dominio y persistencia del simulador NEXUS</Description>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Data.SqlClient" Version="7.1.2" />
+  </ItemGroup>
+
+</Project>
