@@ -50,8 +50,8 @@ erDiagram
         nvarchar NombreRealidad "Sector asignado"
         tinyint TipoAnomalia "0=Tiempo, 1=Espacio, 2=Mente, 3=Silencio"
         int NivelEstabilidad "CHECK (0..100)"
-        int CoordX "CHECK (-1..45)"
-        int CoordY "CHECK (-1..25)"
+        int CoordX "Fila en el Atlas, CHECK (-1..45)"
+        int CoordY "Columna en el Atlas, CHECK (-1..25)"
         bit Extraida "0=En curso, 1=Completada"
         bit Cartografiada "0=Oculto, 1=Mapeado"
         datetime2 FechaGuardado
@@ -118,9 +118,9 @@ Entidad principal del cadete explorador. Conserva su perfil biométrico, progres
 | `Experiencia` | `INT` | NO | `DEFAULT 0, CHECK (Experiencia >= 0)` | Experiencia acumulada (100 exp = 1 nivel + 1 punto de proficiencia). |
 | `VidaMax` | `INT` | NO | `DEFAULT 100, CHECK (VidaMax > 0)` | Límite máximo de integridad vital. |
 | `EnergiaMax` | `INT` | NO | `DEFAULT 100, CHECK (EnergiaMax > 0)` | Límite máximo de energía cuántica de soporte. |
-| `DanoBase` | `INT` | NO | `DEFAULT 15, CHECK (DanoBase > 0)` | Potencia de ataque base en combate táctico. |
+| `DanoBase` | `INT` | NO | `DEFAULT 15` | Potencia de ataque base en combate (el juego crea los cadetes con 10). |
 | `CapacidadInventario` | `INT` | NO | `DEFAULT 4, CHECK (CapacidadInventario >= 1)` | Límite de ítems simultáneos en la mochila. |
-| `PuntosProficiencia` | `INT` | NO | `DEFAULT 0, CHECK (PuntosProficiencia >= 0)` | Moneda de mejoras para la terminal de campamento. |
+| `PuntosProficiencia` | `INT` | NO | `DEFAULT 0` | Moneda de mejoras de la tienda. |
 | `UpgradesInv` | `INT` | NO | `DEFAULT 0` | Contador de compras de ampliación de mochila. |
 | `UpgradesVida` | `INT` | NO | `DEFAULT 0` | Contador de compras de incremento de salud. |
 | `UpgradesEnergia` | `INT` | NO | `DEFAULT 0` | Contador de compras de incremento de energía. |
@@ -139,14 +139,14 @@ Mapea el estado actual de la realidad asignada y los recursos volátiles en jueg
 | `VidaActual` | `INT` | NO | `CHECK (VidaActual >= 0)` | Puntos de vida actuales del jugador al guardar. |
 | `EnergiaActual` | `INT` | NO | `CHECK (EnergiaActual >= 0)` | Puntos de energía actuales al guardar. |
 | `Fragmentos` | `INT` | NO | `DEFAULT 0, CHECK (Fragmentos >= 0)` | Moneda de decodificación de pistas recolectada. |
-| `Restos` | `INT` | NO | `DEFAULT 0, CHECK (Restos >= 0)` | Chatarra cuántica para compras y mejoras en tienda. |
+| `Restos` | `INT` | NO | `DEFAULT 0, CHECK (Restos >= 0)` | Material para ensamblar objetos. |
 | `NombreRealidad` | `NVARCHAR(100)`| NO | - | Nombre del sector multiversal actual (ej. *Horizonte Carmesí*). |
 | `TipoAnomalia` | `TINYINT` | NO | `CHECK (TipoAnomalia BETWEEN 0 AND 3)` | 0: Tiempo, 1: Espacio, 2: Mente, 3: Silencio. |
 | `NivelEstabilidad` | `INT` | NO | `CHECK (NivelEstabilidad BETWEEN 0 AND 100)` | Estabilidad dimensional del sector actual. |
-| `CoordX` | `INT` | NO | `DEFAULT 0, CHECK (CoordX BETWEEN -1 AND 45)` | Coordenada horizontal del jugador en el mapa. |
-| `CoordY` | `INT` | NO | `DEFAULT 0, CHECK (CoordY BETWEEN -1 AND 25)` | Coordenada vertical del jugador en el mapa. |
+| `CoordX` | `INT` | NO | `DEFAULT 0, CHECK (CoordX BETWEEN -1 AND 45)` | Fila de la realidad en el Atlas (-1 si no está asignada). |
+| `CoordY` | `INT` | NO | `DEFAULT 0, CHECK (CoordY BETWEEN -1 AND 25)` | Columna de la realidad en el Atlas (-1 si no está asignada). |
 | `Extraida` | `BIT` | NO | `DEFAULT 0` | Indica si el sector ya fue estabilizado y extraído. |
-| `Cartografiada` | `BIT` | NO | `DEFAULT 0` | Indica si la anomalía ya fue identificada con éxito. |
+| `Cartografiada` | `BIT` | NO | `DEFAULT 0` | Reservado: el juego lo guarda pero todavía no lo activa. |
 | `FechaGuardado` | `DATETIME2(3)`| NO | `DEFAULT SYSDATETIME()` | Timestamp exacto del guardado de la partida. |
 
 ### 3.3. `dbo.T_Inventarios`
@@ -160,7 +160,7 @@ Registra los artefactos tácticos en posesión del explorador. Relación **1 a N
 | `TipoAnomalia` | `TINYINT` | NO | `CHECK (TipoAnomalia BETWEEN 0 AND 3)` | Anomalía específica que este objeto contrarresta. |
 | `Descripcion` | `NVARCHAR(300)`| SÍ | - | Lore y explicación didáctica del objeto. |
 | `UsosRestantes` | `INT` | NO | `CHECK (UsosRestantes > 0)` | Durabilidad / cantidad de usos antes de destruirse. |
-| `FechaObtencion`| `DATETIME2(3)`| NO | `DEFAULT SYSDATETIME()` | Momento en el que el objeto fue recogido o comprado. |
+| `FechaObtencion`| `DATETIME2(3)`| NO | `DEFAULT SYSDATETIME()` | Se renueva en cada guardado, porque el inventario se reemplaza completo. |
 
 ### 3.4. `dbo.T_Observaciones`
 Pistas sensoriales decodificadas con Fragmentos para identificar la anomalía activa. Relación **1 a N** con `T_Jugadores`.
@@ -170,7 +170,7 @@ Pistas sensoriales decodificadas con Fragmentos para identificar la anomalía ac
 | `PK_ObservacionId` | `INT` | NO | `IDENTITY(1,1) PRIMARY KEY` | Identificador de la pista decodificada. |
 | `FK_JugadorId` | `INT` | NO | `FOREIGN KEY ON DELETE CASCADE` | Cadete que descubrió la observación. |
 | `TextoPista` | `NVARCHAR(300)`| NO | - | Descripción sensorial para deducir la anomalía. |
-| `FechaRegistro` | `DATETIME2(3)`| NO | `DEFAULT SYSDATETIME()` | Momento en el que se desbloqueó la pista. |
+| `FechaRegistro` | `DATETIME2(3)`| NO | `DEFAULT SYSDATETIME()` | Se renueva en cada guardado, porque las pistas se reemplazan. |
 
 ### 3.5. `dbo.T_Preguntas_CSharp`
 Catálogo centralizado del módulo educativo de C# (28 preguntas técnicas).
@@ -192,7 +192,7 @@ Catálogo centralizado del módulo educativo de C# (28 preguntas técnicas).
 | `FechaCreacion` | `DATETIME2(3)` | NO | `DEFAULT SYSDATETIME()` | Fecha de ingreso al banco didáctico. |
 
 ### 3.6. `dbo.T_Historial_Incursiones`
-Historial de misiones del cadete para auditoría y métricas de desempeño. Relación **1 a N** con `T_Jugadores`.
+Tabla preparada para auditar incursiones. **El juego todavía no escribe en ella.** Relación **1 a N** con `T_Jugadores`.
 
 | Campo | Tipo | Nulo | Restricción / Valor por Defecto | Descripción |
 | :--- | :--- | :---: | :--- | :--- |
@@ -211,7 +211,7 @@ Historial de misiones del cadete para auditoría y métricas de desempeño. Rela
 
 La integración implementa 5 procedimientos almacenados para desacoplar el motor SQL de la aplicación WinForms:
 
-1. **`dbo.sp_ListarPerfiles`:** Ejecuta un `LEFT JOIN` entre `T_Jugadores` y `T_Partidas_Activas` para poblar el `DataGridView` inicial de selección de perfil sin exponer claves ajenas innecesarias.
+1. **`dbo.sp_ListarPerfiles`:** Ejecuta un `LEFT JOIN` entre `T_Jugadores` y `T_Partidas_Activas` para poblar el `DataGridView` inicial de selección de perfil.
 2. **`dbo.sp_GuardarPartidaCabecera`:** Procedimiento atómico con `BEGIN TRANSACTION` y control `TRY...CATCH` que realiza un upsert sobre `T_Jugadores` y `T_Partidas_Activas`, devolviendo el `PK_JugadorId` generado o actualizado.
 3. **`dbo.sp_CargarPartidaPorNombre`:** Ejecuta 3 consultas consecutivas en un único viaje de red (*batch query*) devolviendo el perfil del jugador, su mochila de ítems en `T_Inventarios` y sus pistas en `T_Observaciones`.
 4. **`dbo.sp_EliminarPerfil`:** Ejecuta la purga definitiva del jugador; gracias a las restricciones `ON DELETE CASCADE`, elimina automáticamente los registros hijos en `T_Partidas_Activas`, `T_Inventarios`, `T_Observaciones` y `T_Historial_Incursiones`.
@@ -221,15 +221,15 @@ La integración implementa 5 procedimientos almacenados para desacoplar el motor
 
 ## 5. Instrucciones de Reproducibilidad desde Clon Limpio
 
-Para desplegar la base de datos completa en cualquier equipo con SQL Server:
+> ⚠️ Los scripts eliminan y vuelven a crear las tablas: se pierden las partidas guardadas en `NexusDB`.
 
 ```powershell
-# Opción 1: Ejecución automatizada con el script PowerShell
-powershell -ExecutionPolicy Bypass -File .\database\ejecutar_scripts.ps1
+# Opción 1: script de PowerShell (ejecuta 01 a 04)
+powershell -ExecutionPolicy Bypass -File .\database\run_scripts.ps1
 
-# Opción 2: Especificando una instancia personalizada de SQL Server
-powershell -ExecutionPolicy Bypass -File .\database\ejecutar_scripts.ps1 -ServerInstance "localhost"
+# Opción 2: otra instancia de SQL Server
+powershell -ExecutionPolicy Bypass -File .\database\run_scripts.ps1 -ServerInstance "localhost"
 
-# Opción 3: Ejecutando el script unificado todo-en-uno con sqlcmd
-sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i .\database\05_ScriptCompleto_NexusDB.sql
+# Opción 3: script único con sqlcmd
+sqlcmd -S ".\SQLEXPRESS" -E -C -f 65001 -i .\database\05_full_deployment.sql
 ```

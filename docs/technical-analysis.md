@@ -1,9 +1,9 @@
 # Análisis Técnico: Alternativas, Decisiones y Verificación Tecnológica
 
 ## 1. Introducción y Contexto del Problema
-El proyecto **NEXUS** requirió una evolución técnica integral desde su prototipo en consola (H3) hacia un videojuego gráfico animado en **C# (.NET 10 / Windows Forms)** con enfoque didáctico, instalador autónomo para Windows y arquitectura preparada para persistencia en **Microsoft SQL Server**.
+El proyecto **NEXUS** evolucionó desde su prototipo en consola (H3) hacia un videojuego gráfico animado en **C# (.NET 10 / Windows Forms)** con enfoque didáctico, instalador autónomo, persistencia en **JSON o Microsoft SQL Server**, interfaz propia a pantalla completa y sistema de sonido.
 
-Este documento evalúa las alternativas técnicas analizadas, justifica las decisiones implementadas en la versión **v1.0.0** y las proyectadas para la fase SQL Server, detalla las fuentes de referencia y documenta la verificación crítica de la información obtenida con apoyo de Inteligencia Artificial.
+Este documento evalúa las alternativas analizadas, justifica las decisiones implementadas, recoge las fuentes de referencia y documenta la verificación crítica de la información obtenida con apoyo de Inteligencia Artificial.
 
 ---
 
@@ -33,9 +33,9 @@ Este documento evalúa las alternativas técnicas analizadas, justifica las deci
 
 | Alternativa Evaluada | Ventajas | Desventajas | Veredicto |
 | :--- | :--- | :--- | :--- |
-| **JSON en `%LocalAppData%\NEXUS\Saves` (v1.0.0 Actual)** | Totalmente compatible con instalaciones en `C:\Program Files\NEXUS` (sin errores UAC); cero dependencias externas para el instalador autónomo; migración automática desde `Saves/` local. | Sin soporte multiusuario concurrente ni consultas relacionales avanzadas. | **IMPLEMENTADA (v1.0)** |
+| **JSON en `%LocalAppData%\NEXUS\Saves`** | Compatible con instalaciones en `C:\Program Files\NEXUS` (sin errores UAC); sin dependencias externas; migración automática desde `Saves/` local. | Sin soporte multiusuario concurrente ni consultas relacionales. | **IMPLEMENTADA** |
 | **JSON en carpeta relativa `"Saves"` junto al `.exe`** | Fácil de ubicar en desarrollo dentro de `bin\Debug`. | Falla con `UnauthorizedAccessException` al instalar el software en `Program Files` como usuario estándar. | **DESCARTADA (Sustituida)** |
-| **SQL Server + ADO.NET (`Microsoft.Data.SqlClient`)** | Integridad referencial en 3FN, transacciones ACID (`SqlTransaction`), control total de consultas parametrizadas y soporte para banco centralizado de preguntas C#. | Requiere servicio SQL Server activo; mayor volumen de código de mapeo frente a un ORM. | **RECOMENDADA (Fase SQL)** |
+| **SQL Server + ADO.NET (`Microsoft.Data.SqlClient`)** | Integridad referencial en 3FN, transacciones ACID (`SqlTransaction`), control total de consultas parametrizadas y soporte para banco centralizado de preguntas C#. | Requiere servicio SQL Server activo; mayor volumen de código de mapeo frente a un ORM. | **IMPLEMENTADA (Hito 4)** |
 | **Entity Framework Core (EF Core)** | Mapeo automático ORM y migraciones *Code-First*. | Mayor sobrecarga de memoria y abstracción menos transparente para demostrar control SQL y transacciones manuales en Programación II. | **DESCARTADA** |
 
 ---
@@ -50,11 +50,32 @@ Este documento evalúa las alternativas técnicas analizadas, justifica las deci
 
 ---
 
+### 2.5. Barras, botones y ventana
+
+| Alternativa Evaluada | Ventajas | Desventajas | Veredicto |
+| :--- | :--- | :--- | :--- |
+| **`ProgressBar` y botones nativos** | Sin código propio. | Colores y estilo impuestos por Windows; rompen la estética. | **DESCARTADA** |
+| **Barras con paneles anidados (`NexusBar`) y botones pintados con GDI+** | Control total de color y tamaño; escalan con la ventana. | Código propio que mantener. | **SELECCIONADA** |
+| **Ventana con borde nativo y tamaño fijo** | Comportamiento estándar sin código. | No ocupa toda la pantalla ni se adapta a otras resoluciones. | **DESCARTADA** |
+| **`FormBorderStyle.None` con barra de título propia y diseño recalculado** | Pantalla completa coherente; se adapta desde 1024 × 600. | Hay que implementar arrastre, redimensionado y botones. | **SELECCIONADA** |
+
+---
+
+### 2.6. Sonido
+
+| Alternativa Evaluada | Ventajas | Desventajas | Veredicto |
+| :--- | :--- | :--- | :--- |
+| **`System.Media.SoundPlayer`** | Incluido en .NET. | Un sonido a la vez y sin volumen propio. | **DESCARTADA** |
+| **Mezclador propio sobre `waveOut` + MCI para MP3** | Superpone efectos, volumen y silencio, sin paquetes externos. | Usa interoperabilidad con `winmm.dll`. | **SELECCIONADA** |
+| **Biblioteca externa de audio** | Más formatos y efectos. | Dependencia adicional en el instalador. | **DESCARTADA** |
+
+---
+
 ## 3. Decisiones Arquitectónicas Recomendadas y Aplicadas
 1. **Separación de Temporizadores y Ciclo de Vida Seguro:** `timerAnimacion` (33 ms) queda restringido al renderizado en `BufferedCanvas`, mientras `timerIris` (1200 ms) gestiona la amenaza y los modales (Combate y Trivia C#) manejan sus propios temporizadores efímeros con liberación obligatoria en `FormClosed`.
-2. **Desacoplamiento del Módulo Didáctico:** La lógica de preguntas de C# reside en `BancoPreguntasCSharp.cs` con barajado **Fisher-Yates**, lista para ser migrada a un repositorio SQL (`T_Preguntas_CSharp`) sin alterar el modal de interfaz.
+2. **Desacoplamiento del Módulo Didáctico:** La lógica de preguntas reside en `CSharpQuestionBank.cs` con barajado **Fisher-Yates** y puede cargar el catálogo desde `T_Preguntas_CSharp` sin cambiar el modal.
 3. **Resiliencia de Recursos Gráficos:** Todos los recursos de `Assets/` se cargan desde `AppContext.BaseDirectory` con captura segura de excepciones y respaldo dibujado en GDI+, evitando caídas si un archivo gráfico se mueve o elimina.
-4. **Automatización de Release:** El flujo reproducible `scripts/publish.ps1` → `installer/NEXUS_Setup.iss` → `docs/pruebas-instalacion-limpia.md` asegura que cada nueva versión sea compilable y auditable en entorno limpio.
+4. **Automatización de publicación:** `src/scripts/publish.ps1` → `src/installer/NEXUS_Setup.iss` → [clean-install-testing.md](clean-install-testing.md).
 
 ---
 
@@ -77,13 +98,20 @@ Cada propuesta técnica asistida por IA fue sometida a validación práctica ant
 ### 5.1. Verificación de Permisos de Escritura en `C:\Program Files`
 - **Riesgo detectado:** El código original guardaba las partidas en `"Saves"` (ruta relativa junto al `.exe`), y una primera configuración del instalador no contemplaba restricciones UAC de Windows.
 - **Prueba de verificación:** Al instalar en `{autopf}\NEXUS`, Windows restringe la escritura de usuarios estándar dentro de `Program Files`, provocando `UnauthorizedAccessException` al guardar perfiles JSON.
-- **Corrección aplicada:** Se redirigió el almacenamiento a `Environment.SpecialFolder.LocalApplicationData` (`%LocalAppData%\NEXUS\Saves`) con migración automática de partidas locales y se incorporó su validación explícita en `docs/pruebas-instalacion-limpia.md`.
+- **Corrección aplicada:** Se redirigió el almacenamiento a `Environment.SpecialFolder.LocalApplicationData` (`%LocalAppData%\NEXUS\Saves`) con migración automática de partidas locales y se incorporó su validación explícita en [clean-install-testing.md](clean-install-testing.md).
 
 ### 5.2. Verificación de Consumo de Memoria en Animación GDI+ a 30 FPS
 - **Hallazgo de IA verificado:** Se propuso crear instancias de `SolidBrush`, `Pen` y `Font` en cada tick del `Paint` (30 veces por segundo) para partículas y textos flotantes.
 - **Prueba de verificación:** Sin liberación explícita, GDI+ acumula manejadores nativos no administrados hasta degradar la interfaz.
-- **Corrección aplicada:** Se envolvieron todas las instancias gráficas en declaraciones `using` y se aseguró la detención y `Dispose()` de `timerAnimacion`, `timerTrivia`, `timerFx` y `logoPerfilesImg` al cerrar los formularios.
+- **Corrección aplicada:** Los pinceles y lápices del mapa se reutilizan y liberan en `GeometricRenderer`; los demás recursos usan `using`, y los temporizadores y el logo se liberan al cerrar.
 
-### 5.3. Verificación de Bloqueos en Hilo de UI y Coherencia Relacional
-- **Hallazgo de IA verificado:** Se evaluaron consultas síncronas (`ExecuteReader()`) y almacenamiento de inventarios como texto JSON dentro de una columna `NVARCHAR(MAX)` en SQL Server.
-- **Prueba y corrección:** Ambas prácticas se descartaron: las llamadas síncronas congelan el *UI Thread* de WinForms (corregido mediante `async/await`), y el JSON embebido incumple la normalización 3FN exigida por la cátedra (corregido mediante tablas relacionales `T_Inventarios` y `T_Observaciones` con llaves foráneas en `modelo-de-datos-propuesto.md`).
+### 5.3. Llamadas a SQL Server y Coherencia Relacional
+- **Hallazgo de IA evaluado:** Usar consultas asíncronas y guardar el inventario como JSON dentro de una columna `NVARCHAR(MAX)`.
+- **Resultado:** El JSON embebido se descartó porque incumple 3FN; se crearon `T_Inventarios` y `T_Observaciones` con claves foráneas (ver [data-model.md](data-model.md)). La versión actual **todavía usa llamadas síncronas** (`ExecuteReader`, `ExecuteNonQuery`) en el hilo de la interfaz; pasar a `async/await` queda pendiente.
+
+### 5.4. Verificación del rediseño de interfaz y audio (30/11/2026)
+Comprobaciones automáticas ejecutadas en el equipo de desarrollo (el programa de prueba no forma parte del repositorio):
+- Pintado del mapa a 1600 × 900: unos 14 ms por fotograma, por debajo de los 33 ms necesarios para 30 FPS, sin crecimiento de objetos GDI en 600 fotogramas.
+- Revisión de controles fuera de su panel, solapados o con texto recortado en tamaños entre 1024 × 600 y 1600 × 900.
+- En reposo no se reproduce ningún sonido; la alerta de I.R.I.S. suena una vez al despertar (antes se repetía de forma aleatoria mientras acechaba).
+- Las partidas JSON creadas con la versión anterior se cargan sin cambios.

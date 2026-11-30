@@ -1,169 +1,172 @@
-# Arquitectura Actual del Sistema: NEXUS (v1.1.0 — Hito 4: Persistencia Dual JSON + SQL Server)
+# Arquitectura actual del sistema: NEXUS (v1.1.0 — Persistencia dual, interfaz propia y audio)
 
-## 1. Resumen Ejecutivo y Estado del Proyecto
-La versión **v1.1.0** de **NEXUS** consolida la evolución del sistema hacia la **Operación Memoria (Hito 4 — UNIFRANZ)**, incorporando una **arquitectura de persistencia dual**:
-1. **Almacenamiento Local en JSON:** Modo autónomo basado en serialización `System.Text.Json` en `%LocalAppData%\NEXUS\Saves\*.json`, ideal para distribución ligera sin dependencias externas.
-2. **Almacenamiento Relacional en Microsoft SQL Server (`NexusDB`):** Alternativa transaccional en Tercera Forma Normal (3FN) desarrollada con **ADO.NET puro (`Microsoft.Data.SqlClient`)**, soportando transacciones ACID explícitas (`SqlTransaction`), consultas parametrizadas, eliminación en cascada y catálogo dinámico de trivias de C#.
+## 1. Resumen
+NEXUS es una aplicación **Windows Forms** (`net10.0-windows`) orientada a eventos, con:
 
-El motor visual conserva su arquitectura orientada a eventos con renderizado 2D en GDI+ a ~30 FPS (`BufferedCanvas`), animaciones suaves y módulo didáctico de trivias de C#.
+1. **Persistencia dual:** JSON en `%LocalAppData%\NEXUS\Saves\*.json` o Microsoft SQL Server (`NexusDB`) mediante ADO.NET.
+2. **Renderizado GDI+** a ~30 FPS sobre `BufferedCanvas`, con figuras vectoriales para todas las entidades.
+3. **Interfaz propia:** pantalla completa sin bordes, diseño adaptable y controles pintados por la aplicación.
+4. **Audio desacoplado:** efectos generados por código o cargados desde `Assets/Audio`.
+
+> Los ensamblados y el instalador conservan el número de versión `1.0.0`; `1.1.0` identifica la entrega del Hito 4.
 
 ---
 
-## 2. Diagrama de Estructura de Clases Actual
+## 2. Diagrama de clases
 
 ```mermaid
 classDiagram
     direction TB
 
-    class Program {
-        +Main(string[] args)
-    }
-
-    class FrmSplash {
-        -Timer timerAnim
-        -Image logoImg
-        +OnPaint(PaintEventArgs e)
-    }
-
+    class Program { +Main() }
+    class SplashForm { +OnPaint() }
     class Form1 {
+        <<partial: Form1, Designer, Layout, Window>>
         -BufferedCanvas canvasMapa
         -Timer timerAnimacion
         -Timer timerIris
-        -BancoPreguntasCSharp bancoPreguntas
+        -CSharpQuestionBank bancoPreguntas
+        -GeometricRenderer renderizador
         -ModoPersistencia modoActualPersistencia
-        -string cadenaConexionSql
-        -List~perfilesCargados~
-        +CambiarModoPersistencia(ModoPersistencia)
-        +GuardarJuego()
-        +RefrescarTablaPerfiles()
-        +EntrarAlSimulador(string)
+        +GuardarJuego() bool
+        +AplicarDiseno()
     }
-
     class NexusSqlService {
-        <<Service/DAL>>
-        +string CadenaPorDefecto
-        +ProbarConexion(string, out string) bool
-        +ListarPerfiles(string) List
-        +CargarPartidaCompleta(string, string) DatosPartida
-        +GuardarPartidaCompleta(string, Usuario, Realidad)
-        +EliminarPerfil(string, string) bool
-        +CargarPreguntasDesdeSql(string) List
+        <<DAL>>
+        +ProbarConexion()
+        +ListarPerfiles()
+        +CargarPartidaCompleta()
+        +GuardarPartidaCompleta()
+        +EliminarPerfil()
+        +CargarPreguntasDesdeSql()
     }
-
-    class BancoPreguntasCSharp {
-        -Queue~PreguntaCSharp~ colaBarajada
-        +ObtenerSiguientePregunta() PreguntaCSharp
-        +CargarPreguntasDesdeLista(List)
+    class CSharpQuestionBank {
+        +ObtenerSiguientePregunta()
+        +CargarPreguntasDesdeLista()
     }
-
-    class PreguntaCSharp {
-        +string Categoria
-        +string Dificultad
-        +string Enunciado
-        +string CodigoEjemplo
-        +string[] Opciones
-        +int IndiceCorrecto
-        +string Explicacion
+    class GeometricRenderer {
+        +DibujarCasilla()
+        +DibujarJugador()
+        +DibujarSector()
     }
-
-    class Entidad {
-        +int VidaMax
-        +int Vida
-        +int DañoBase
+    class NexusAudioService {
+        +Reproducir(NexusSound)
+        +Volumen
+        +Silenciado
     }
+    class AudioMixer
+    class Mp3Player
+    class WavReader
+    class SfxSynthesizer
+    class NexusForm
+    class NexusDialog
+    class NexusButton
+    class NexusBar
 
-    class Usuario {
-        +string Nombre
-        +int Edad
-        +int EnergiaMax
-        +int Energia
-        +int Nivel
-        +int Experiencia
-        +int CapacidadInventario
-        +List~Objeto~ Inventario
-        +List~string~ Observaciones
-        +int BolsaFragmentos
-        +int Restos
-        +int PuntosProficiencia
-        +int UpgradesInv
-        +int UpgradesVida
-        +int UpgradesEnergia
-        +int PreguntasCSharpRespondidas
-        +int PreguntasCSharpAcertadas
-    }
+    class Entidad
+    class Usuario
+    class Enemigo
+    class Realidad
+    class Objeto
+    class EntidadIris
+    class AtlasRealidades
+    class DatosPartida
 
-    class Realidad {
-        +string Nombre
-        +int Estabilidad
-        +Anomalia Anomalia
-        +bool Extraida
-        +bool Cartografiada
-        +int CoordenadaX
-        +int CoordenadaY
-        +char[,] MapaLocal
-    }
-
-    class Objeto {
-        +string Nombre
-        +Anomalia Contrarresta
-        +string Descripcion
-        +int Usos
-    }
-
-    Program --> FrmSplash : 1. Inicia Splash
-    Program --> Form1 : 2. Abre Form1
-    Form1 --> NexusSqlService : Persistencia SQL Server (ADO.NET)
-    Form1 --> BancoPreguntasCSharp : Módulo Didáctico C#
-    BancoPreguntasCSharp --> PreguntaCSharp : Gestiona
-    Form1 --> Usuario : Controla Explorador
-    Form1 --> Realidad : Controla Sector Activo
-    Entidad <|-- Usuario : Herencia
-    Usuario --> Objeto : Contiene Mochila
+    Program --> NexusAudioService : crea y libera
+    Program --> SplashForm
+    Program --> Form1
+    Form1 --> NexusSqlService
+    Form1 --> CSharpQuestionBank
+    Form1 --> GeometricRenderer
+    Form1 --> NexusForm : modales
+    NexusForm <|-- NexusDialog
+    Form1 --> NexusButton
+    Form1 --> NexusBar
+    Form1 --> NexusAudioService
+    NexusAudioService --> AudioMixer
+    NexusAudioService --> Mp3Player
+    NexusAudioService --> WavReader
+    NexusAudioService --> SfxSynthesizer
+    Entidad <|-- Usuario
+    Entidad <|-- Enemigo
+    Usuario --> Objeto : mochila
+    DatosPartida --> Usuario
+    DatosPartida --> Realidad
+    Form1 --> EntidadIris
+    Form1 --> AtlasRealidades
 ```
 
----
-
-## 3. Inventario y Análisis de Componentes
-
-### 3.1. `NexusSqlService.cs` (Capa de Acceso a Datos / DAL)
-Ubicada en el proyecto `src/Interfaz`, encapsula todas las interacciones con Microsoft SQL Server mediante ADO.NET:
-- **`ProbarConexion(string cadena, out string mensaje)`:** Abre una conexión a SQL Server, consulta la versión y valida que la base `NexusDB` responda correctamente.
-- **`ListarPerfiles(string cadena)`:** Invoca el procedimiento almacenado `sp_ListarPerfiles` para obtener el listado rápido de cadetes y sus estados sin bloquear la UI.
-- **`CargarPartidaCompleta(string cadena, string nombre)`:** Ejecuta `sp_CargarPartidaPorNombre` para recuperar en 3 result sets continuos el perfil de `Usuario`, su estado en `Realidad`, los objetos activos en `T_Inventarios` y las pistas de anomalía en `T_Observaciones`.
-- **`GuardarPartidaCompleta(string cadena, Usuario jugador, Realidad realidad)`:** Inicia una transacción explícita (`SqlTransaction` con `IsolationLevel.ReadCommitted`):
-  1. Invoca `sp_GuardarPartidaCabecera` para sincronizar `T_Jugadores` y `T_Partidas_Activas`, capturando el `@JugadorIdOutput`.
-  2. Depura y reinserta atómicamente los ítems en `T_Inventarios`.
-  3. Depura y reinserta las pistas en `T_Observaciones`.
-  4. Ejecuta `transaction.Commit()`. Ante cualquier error invoca `Rollback()` y preserva la integridad del estado.
-- **`EliminarPerfil(string cadena, string nombre)`:** Invoca `sp_EliminarPerfil` aprovechando las llaves foráneas con `ON DELETE CASCADE` para limpiar de raíz toda la información asociada al jugador.
-- **`CargarPreguntasDesdeSql(string cadena)`:** Carga dinámicamente el catálogo de reactivos técnicos desde `T_Preguntas_CSharp`.
-
-### 3.2. Controles de Persistencia Dual en `Form1`
-El panel inicial (`pnlPerfiles`) incorpora el grupo **`grpPersistencia`** con:
-- **Selector de Modo:** RadioButtons `rbPersistenciaJson` y `rbPersistenciaSql`.
-  - Al cambiar a SQL Server, verifica la conectividad en vivo. Si tiene éxito, carga las partidas desde `NexusDB`; de lo contrario, advierte al usuario y revierte a JSON.
-- **Botón `⚡ PROBAR CONEXIÓN`:** Ejecuta un test inmediato contra la instancia de SQL Server configurada.
-- **Botón `⚙️ CONFIGURAR CADENA`:** Abre un diálogo interactivo para personalizar la cadena de conexión ADO.NET o restaurar la predeterminada (`Server=.\SQLEXPRESS;Database=NexusDB;Trusted_Connection=True;TrustServerCertificate=True;`).
-- **Botón `🔄 MIGRAR PARTIDAS JSON A SQL SERVER`:** Lee todos los archivos `.json` existentes en `%LocalAppData%\NEXUS\Saves` y los inserta de forma transaccional en SQL Server, facilitando la transición y demostración docente.
-- **Etiquetas de Estado y Telemetría:** Muestran el estado de conexión del motor en tiempo real (`lblEstadoSql`) y la cadena activa (`lblDetalleMotor`).
-
-### 3.3. Ciclo de Vida del Guardado (`GuardarJuego()`)
-`GuardarJuego()` evalúa si el perfil activo fue abierto o creado en SQL Server (`rutaGuardadoActual.StartsWith("[SQL]:")` o modo `SqlServer`). En dicho caso, delega el guardado a `NexusSqlService.GuardarPartidaCompleta(...)`. Si está en modo JSON, genera el archivo `.json` en `%LocalAppData%\NEXUS\Saves`.
-Este método se invoca automáticamente en puntos clave:
-- Al crear un explorador nuevo.
-- Al regresar de una expedición al campamento (`IntentarVolverAlCampamento`).
-- Al realizar compras en la tienda o adquirir mejoras de proficiencia.
-- Al responder filtros didácticos de C# en el modal de soporte vital.
-- Al cerrar el videojuego (`FormClosing`), garantizando supervivencia total del progreso.
+Las clases del dominio (`Usuario`, `Realidad`, `Objeto`, etc.) siguen definidas al final de `Form1.cs`.
 
 ---
 
-## 4. Estructura de la Base de Datos Relacional (`database/`)
+## 3. Componentes (`src/NEXUS.UI`)
 
-El repositorio incluye una carpeta raíz `database/` con scripts SQL numerados y versionados:
-- **`01_CrearBaseDatos.sql`:** Crea la base de datos `NexusDB` con cotejo `Latin1_General_CI_AS` y banderas ANSI.
-- **`02_CrearTablasYRelaciones.sql`:** Define las 6 tablas relacionales (`T_Jugadores`, `T_Partidas_Activas`, `T_Inventarios`, `T_Observaciones`, `T_Preguntas_CSharp`, `T_Historial_Incursiones`) con restricciones `PRIMARY KEY`, `FOREIGN KEY ON DELETE CASCADE`, `CHECK` y `UNIQUE`.
-- **`03_ProcedimientosAlmacenados.sql`:** Implementa los procedimientos almacenados de guardado atómico, carga multiconjunto, listado y eliminación en cascada.
-- **`04_CargaInicialPreguntas.sql`:** Inserta las 28 preguntas pedagógicas de C# verificadas.
-- **`05_ScriptCompleto_NexusDB.sql`:** Script monolítico unificado para despliegue rápido.
-- **`ejecutar_scripts.ps1`:** Script PowerShell para ejecutar en secuencia todo el despliegue con un solo comando.
+### 3.1. Presentación
+| Archivo | Responsabilidad |
+| :--- | :--- |
+| `Form1.cs` | Eventos, reglas de la partida, modales y pintado del mapa |
+| `Form1.Designer.cs` | Creación de los controles |
+| `Form1.Layout.cs` | Calcula posiciones, tamaños y fuentes según la ventana (`escalaUi` entre 0,85 y 1,35) |
+| `Form1.Window.cs` | Pantalla completa, restaurar, redimensionado por bordes (`WM_NCHITTEST`) y minimizado |
+| `SplashForm.cs` | Pantalla de carga a pantalla completa (~2,5 s) |
+
+### 3.2. Controles propios (`Controls/`)
+| Control | Función |
+| :--- | :--- |
+| `NexusTitleBar` | Barra de título con minimizar, maximizar/restaurar y cerrar |
+| `NexusForm` | Ventana modal sin bordes y escalable |
+| `NexusDialog` | Avisos con respuesta Aceptar o Sí/No |
+| `NexusButton` | Botón con estados Normal, Hover, Pulsado, Deshabilitado y Destacado |
+| `NexusBar` | Medidor construido con paneles anidados (marco → pista → relleno → brillo) |
+| `NexusLabel` | Etiqueta que reduce la fuente para no recortar texto |
+| `NexusNumeric`, `NexusRadio` | Selector numérico y selector excluyente |
+| `AudioControl` | Silencio y volumen |
+| `MapLegend` | Leyenda con las figuras del mapa |
+
+### 3.3. Renderizado (`Rendering/`)
+- `NexusTheme`: paleta, fuentes compartidas y formas biseladas.
+- `GeometricRenderer`: dibuja cada casilla a partir del `char` guardado en `Realidad.MapaLocal`, que es solo un código interno. Reutiliza pinceles y lápices y los libera en `Dispose`.
+
+### 3.4. Audio (`Audio/`)
+- `NexusAudioService`: punto único de reproducción. Busca `Assets/Audio/<evento>.wav` o `.mp3`; si no existe, usa `SfxSynthesizer`.
+- `AudioMixer`: mezcla PCM de 16 bits en un hilo propio sobre `waveOut` (`winmm.dll`).
+- `WavReader`: convierte WAV a 44,1 kHz estéreo.
+- `Mp3Player`: reproduce MP3 con MCI en un hilo STA.
+- Preferencias en `%LocalAppData%\NEXUS\audio.json`.
+
+### 3.5. Acceso a datos
+`NexusSqlService` encapsula SQL Server con ADO.NET:
+- `ProbarConexion`: abre la conexión y comprueba que responde.
+- `ListarPerfiles`: `sp_ListarPerfiles`.
+- `CargarPartidaCompleta`: `sp_CargarPartidaPorNombre`, con tres conjuntos de resultados (jugador y realidad, inventario, observaciones).
+- `GuardarPartidaCompleta`: transacción `SqlTransaction` (`ReadCommitted`) que llama a `sp_GuardarPartidaCabecera` y reemplaza inventario y observaciones; ante un error hace `Rollback`.
+- `EliminarPerfil`: `sp_EliminarPerfil`, con borrado en cascada.
+- `CargarPreguntasDesdeSql`: `sp_ObtenerPreguntasCSharp`.
+
+Las llamadas son **síncronas** y se ejecutan en el hilo de la interfaz.
+
+---
+
+## 4. Ciclo de guardado
+`GuardarJuego()` guarda en SQL Server si el modo activo es SQL o el perfil se abrió desde SQL; en otro caso escribe el JSON. Se invoca:
+- al registrar un explorador;
+- después de cada movimiento válido en el mapa;
+- al volver al campamento;
+- al cerrar los modales de inventario, trivia y tienda, y al usar las opciones de estado de I.R.I.S.;
+- al extraer una realidad;
+- al cambiar de perfil y al cerrar la aplicación.
+
+El mapa táctico y la posición dentro de la expedición **no se guardan**; el mapa se genera de nuevo. `CoordenadaX` y `CoordenadaY` son la posición de la realidad en el Atlas.
+
+---
+
+## 5. Base de datos (`database/`)
+- `01_create_database.sql`: crea `NexusDB` (`Latin1_General_CI_AS`) y opciones ANSI.
+- `02_create_tables.sql`: `T_Jugadores`, `T_Partidas_Activas`, `T_Inventarios`, `T_Observaciones`, `T_Preguntas_CSharp` y `T_Historial_Incursiones`.
+- `03_stored_procedures.sql`: procedimientos almacenados.
+- `04_seed_questions.sql`: 28 preguntas.
+- `05_full_deployment.sql`: despliegue en un solo archivo.
+- `run_scripts.ps1`: ejecuta 01 a 04.
+
+Detalle en [data-model.md](data-model.md).

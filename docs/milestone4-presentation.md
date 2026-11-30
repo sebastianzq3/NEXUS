@@ -14,7 +14,7 @@
 
 ```mermaid
 flowchart LR
-    subgraph Volatil ["MEMORIA VOLÁTIL (Hito 3)"]
+    subgraph Volatil ["ESTADO SOLO EN MEMORIA (sin guardar)"]
         RAM["Variables en RAM\n(cadete, realidad)"] -->|Cierre de App| LOST["✖ PÉRDIDA TOTAL\nProgreso descartado"]
     end
 
@@ -66,7 +66,7 @@ flowchart TD
     CAT3 --> C1["Nombre del Sector (ej. Horizonte Carmesí)"]
     CAT3 --> C2["Tipo de Anomalía (0=Tiempo, 1=Espacio, 2=Mente, 3=Silencio)"]
     CAT3 --> C3["Nivel de Estabilidad Dimensional (0-100%)"]
-    CAT3 --> C4["Posición Táctica: CoordX (-1..40) y CoordY (-1..20)"]
+    CAT3 --> C4["Posición en el Atlas: CoordX y CoordY (-1 sin asignar)"]
 
     GAME_DATA --> CAT4["4. MOCHILA Y DIDÁCTICA"]
     CAT4 --> D1["Inventario: Ítem, Anomalía contrarrestada, Usos restantes"]
@@ -172,7 +172,7 @@ erDiagram
     }
 ```
 
-### 💻 3. Fragmento DDL Real (`database/02_CrearTablasYRelaciones.sql`)
+### 💻 3. Fragmento DDL Real (`database/02_create_tables.sql`, resumido)
 ```sql
 -- Relación 1:1 estricta con T_Jugadores garantizada por UNIQUE en FK_JugadorId
 CREATE TABLE dbo.T_Partidas_Activas (
@@ -271,7 +271,7 @@ if (reader.NextResult()) {
 ## 🔌 Diapositiva 5 / 7: ¿Cómo se establece la comunicación entre Windows Forms, C# y SQL Server?
 
 ### 🔄 1. Secuencia de Comunicación Orientada a Eventos
-La interfaz de usuario delega las operaciones a una Capa de Acceso a Datos (**DAL**) que encapsula ADO.NET puro (`Microsoft.Data.SqlClient`), asegurando llamadas transaccionales sin congelar el hilo de renderizado GDI+.
+La interfaz de usuario delega las operaciones a una Capa de Acceso a Datos (**DAL**) que encapsula ADO.NET puro (`Microsoft.Data.SqlClient`) con llamadas transaccionales síncronas.
 
 ```mermaid
 sequenceDiagram
@@ -284,14 +284,15 @@ sequenceDiagram
     Player->>UI: Clic en 'REGISTRAR Y ENTRAR' o 'Cerrar Juego'
     UI->>DAL: GuardarPartidaCompleta(cadete, realidadAsignada)
     DAL->>SQL: Open Connection & BeginTransaction()
-    DAL->>SQL: EXEC dbo.sp_GuardarPartidaCabecera (@Nombre, @Vida, ...)
+    DAL->>SQL: EXEC dbo.sp_GuardarPartidaCabecera (@Nombre, @VidaActual, ...)
     SQL-->>DAL: Retorna @JugadorIdOutput = 1
     DAL->>SQL: DELETE FROM T_Inventarios WHERE FK_JugadorId = 1
-    DAL->>SQL: INSERT INTO T_Inventarios (FK_JugadorId, Objeto, ...)
+    DAL->>SQL: INSERT INTO T_Inventarios (FK_JugadorId, NombreObjeto, ...)
+    DAL->>SQL: Reemplazar T_Observaciones
     DAL->>SQL: COMMIT TRANSACTION (Persistencia ACID)
     SQL-->>DAL: Transacción confirmada en disco
     DAL-->>UI: Éxito (Sincronización confirmada)
-    UI-->>Player: Notificación en HUD: '[SISTEMA]: Memoria actualizada'
+    UI-->>Player: Efecto de sonido de guardado
 ```
 
 ### 🛡️ 2. Transacciones ACID y Consultas Parametrizadas Reales
@@ -327,23 +328,23 @@ Para garantizar la separación de intereses (SoC), reproducibilidad y calidad en
 ```text
 📦 NEXUS
  ┣ 📂 database/                          # BASE DE DATOS VERSIONADA
- ┃ ┣ 📜 01_CrearBaseDatos.sql            # Creación DDL y collation
- ┃ ┣ 📜 02_CrearTablasYRelaciones.sql    # 6 tablas 3FN, PKs y FKs Cascade
- ┃ ┣ 📜 03_ProcedimientosAlmacenados.sql # SPs transaccionales (ACID)
- ┃ ┣ 📜 04_CargaInicialPreguntas.sql     # Semilla de 28 trivias de C#
- ┃ ┣ 📜 05_ScriptCompleto_NexusDB.sql    # Despliegue consolidado todo-en-uno
- ┃ ┗ 📜 ejecutar_scripts.ps1             # Automatización PowerShell en 1 comando
+ ┃ ┣ 📜 01_create_database.sql           # Creación y collation
+ ┃ ┣ 📜 02_create_tables.sql             # 6 tablas 3FN, PKs y FKs en cascada
+ ┃ ┣ 📜 03_stored_procedures.sql         # Procedimientos transaccionales
+ ┃ ┣ 📜 04_seed_questions.sql            # 28 preguntas de C#
+ ┃ ┣ 📜 05_full_deployment.sql           # Despliegue todo en uno
+ ┃ ┗ 📜 run_scripts.ps1                  # Automatización PowerShell
  ┣ 📂 docs/                              # DOCUMENTACIÓN TÉCNICA
- ┃ ┣ 📜 modelo-de-datos-propuesto.md     # DER Mermaid y diccionario de datos
- ┃ ┣ 📜 arquitectura-actual.md           # Diagrama de clases e integración dual
- ┃ ┗ 📜 presentacion_hito4.md            # Presentación técnica de socialización
+ ┃ ┣ 📜 data-model.md                    # DER y diccionario de datos
+ ┃ ┣ 📜 current-architecture.md          # Diagrama de clases e integración
+ ┃ ┗ 📜 milestone4-presentation.md       # Esta presentación
  ┣ 📂 src/
- ┃ ┗ 📂 Interfaz/                        # PROYECTO C# WINDOWS FORMS (.NET 10)
- ┃   ┣ 📜 NexusSqlService.cs             # Capa DAL ADO.NET (Persistencia)
- ┃   ┣ 📜 Form1.cs                       # Controladores de UI y eventos
- ┃   ┣ 📜 Form1.Designer.cs              # Panel de persistencia dual y HUD
- ┃   ┗ 📜 Interfaz.csproj                # Paquete Microsoft.Data.SqlClient (7.1.2)
- ┗ 📜 README.md                          # Instrucciones de clon limpio y conexión
+ ┃ ┗ 📂 NEXUS.UI/                        # C# WINDOWS FORMS (.NET 10)
+ ┃   ┣ 📜 NexusSqlService.cs             # Capa DAL ADO.NET
+ ┃   ┣ 📜 Form1.cs                       # Controladores y eventos
+ ┃   ┣ 📜 Form1.Designer.cs              # Controles de persistencia y HUD
+ ┃   ┗ 📜 NEXUS.UI.csproj                # Microsoft.Data.SqlClient 7.1.2
+ ┗ 📜 README.md                          # Clon limpio y conexión
 ```
 
 ### 🔒 2. Reglas de Seguridad y Limpieza en GitHub
@@ -360,13 +361,13 @@ Para garantizar la separación de intereses (SoC), reproducibilidad y calidad en
 
 ```mermaid
 flowchart TD
-    STEP1["1. DESPLIEGUE BD\nPowershell: .\\database\\ejecutar_scripts.ps1"] --> STEP2
+    STEP1["1. DESPLIEGUE BD\nPowershell: .\\database\\run_scripts.ps1"] --> STEP2
     STEP2["2. INICIO Y SELECCIÓN\nEjecutar NEXUS.exe -> Activar 'Modo SQL Server'"] --> STEP3
-    STEP3["3. MODIFICACIÓN DE ESTADO\nCrear cadete 'Sebas' -> Iniciar Incursión -> Gastar energía (80/100) -> Guardar"] --> STEP4
+    STEP3["3. MODIFICACIÓN DE ESTADO\nCrear cadete 'Sebas' -> Iniciar Incursión -> Gastar energía (8/10) -> Volver al campamento"] --> STEP4
     STEP4["4. CIERRE COMPLETO (TEST CRÍTICO)\nCerrar NEXUS (Alt + F4) -> RAM liberada al 100%"] --> STEP5
     STEP5["5. REAPERTURA Y RECUPERACIÓN\nReabrir NEXUS -> Seleccionar 'Sebas [SQL]' -> Clic en 'CARGAR'"] --> STEP6
     STEP6{"¿DATOS COINCIDEN AL 100%?"}
-    STEP6 -- SÍ --> SUCCESS["✔ SUPERVIVENCIA CONFIRMADA\nVida, energía, mochila y coordenadas restauradas"]
+    STEP6 -- SÍ --> SUCCESS["✔ SUPERVIVENCIA CONFIRMADA\nVida, energía, mochila, pistas y estabilidad restauradas"]
     STEP6 -- NO --> FAIL["✖ Falla de persistencia"]
 ```
 
@@ -382,15 +383,18 @@ SELECT FK_JugadorId, NombreObjeto, UsosRestantes FROM dbo.T_Inventarios;
 "
 ```
 
-### ✅ 3. Salida de Verificación Exitosa
+### 🖥️ Pantalla de selección de persistencia
+![Pantalla de perfiles](evidencias/screenshots/02-profiles.png)
+
+### ✅ 3. Ejemplo de salida esperada
 ```text
 PK_JugadorId Nombre   Nivel VidaMax EnergiaMax UltimaSincronizacion
 ------------ -------- ----- ------- ---------- -----------------------
-           1 Sebas        1     100        100 2026-11-23 18:13:10.133
+           1 Sebas        1     100         10 2026-11-23 18:13:10.133
 
 FK_JugadorId VidaActual EnergiaActual NombreRealidad      NivelEstabilidad
 ------------ ---------- ------------- ------------------- ----------------
-           1         80            80 Horizonte Carmesí                 65
+           1        100             8 Horizonte Carmesí                 65
 
 FK_JugadorId NombreObjeto              UsosRestantes
 ------------ ------------------------- -------------
