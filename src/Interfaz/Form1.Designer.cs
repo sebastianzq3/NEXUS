@@ -138,6 +138,7 @@ namespace Interfaz
             this.dgvPerfiles.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(30, 38, 52);
             this.dgvPerfiles.ColumnHeadersDefaultCellStyle.ForeColor = Color.Cyan;
             this.dgvPerfiles.ColumnHeadersDefaultCellStyle.Font = new Font("Consolas", 10.5F, FontStyle.Bold);
+            this.dgvPerfiles.ColumnHeadersDefaultCellStyle.SelectionBackColor = Color.FromArgb(30, 38, 52);
             this.dgvPerfiles.DefaultCellStyle.BackColor = Color.FromArgb(22, 26, 35);
             this.dgvPerfiles.DefaultCellStyle.SelectionBackColor = Color.FromArgb(0, 100, 120);
             this.dgvPerfiles.DefaultCellStyle.SelectionForeColor = Color.White;
@@ -150,10 +151,10 @@ namespace Interfaz
                 Bounds = new Rectangle(160, 388, 540, 95)
             };
 
-            Label lblNom = new Label { Text = "Designación (Nombre):", Bounds = new Rectangle(18, 26, 175, 22), ForeColor = Color.White };
+            Label lblNom = new Label { Text = "Designación (Nombre):", Bounds = new Rectangle(18, 26, 184, 22), ForeColor = Color.White };
             this.txtNuevoNombre = new TextBox
             {
-                Bounds = new Rectangle(195, 23, 180, 26),
+                Bounds = new Rectangle(204, 23, 174, 26),
                 BackColor = Color.FromArgb(30, 35, 45),
                 ForeColor = Color.SpringGreen,
                 BorderStyle = BorderStyle.FixedSingle
@@ -162,7 +163,7 @@ namespace Interfaz
             Label lblEd = new Label { Text = "Edad (Mín. 18):", Bounds = new Rectangle(18, 58, 175, 22), ForeColor = Color.White };
             this.numNuevaEdad = new NexusNumeric
             {
-                Bounds = new Rectangle(195, 55, 120, 28),
+                Bounds = new Rectangle(204, 55, 120, 28),
                 Minimum = 18,
                 Maximum = 120,
                 Value = 20,
@@ -188,7 +189,7 @@ namespace Interfaz
             this.rbPersistenciaJson = new NexusRadio
             {
                 Text = "Archivo plano JSON (%LocalAppData%)",
-                Bounds = new Rectangle(20, 24, 270, 25),
+                Bounds = new Rectangle(16, 23, 308, 27),
                 ForeColor = Color.White,
                 Font = new Font("Consolas", 9.5F, FontStyle.Regular),
                 Checked = true
@@ -197,7 +198,7 @@ namespace Interfaz
             this.rbPersistenciaSql = new NexusRadio
             {
                 Text = "SQL Server relacional (NexusDB)",
-                Bounds = new Rectangle(295, 24, 280, 25),
+                Bounds = new Rectangle(328, 23, 254, 27),
                 ForeColor = Color.FromArgb(0, 255, 140),
                 Font = new Font("Consolas", 9.5F, FontStyle.Bold)
             };

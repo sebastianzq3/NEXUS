@@ -141,7 +141,7 @@ namespace Interfaz
                 {
                     Name = "picLogoNexus",
                     SizeMode = PictureBoxSizeMode.Zoom,
-                    BackColor = Color.FromArgb(10, 12, 18),
+                    BackColor = pnlPerfiles.BackColor,
                     Size = new Size(340, alturaBanner - 8),
                     Location = new Point(Math.Max(10, (pnlPerfiles.ClientSize.Width - 340) / 2), 8),
                     Anchor = AnchorStyles.Top
@@ -362,6 +362,11 @@ namespace Interfaz
             dgvPerfiles.Columns.Add("ColEnergia", "ENERGÍA");
             dgvPerfiles.Columns.Add("ColRealidad", "SECTOR ACTUAL");
             dgvPerfiles.Columns.Add("ColEstabilidad", "ESTABILIDAD");
+
+            // Reparto de anchos para que cabeceras y sectores se lean completos
+            int[] pesos = { 190, 80, 120, 85, 90, 210, 125 };
+            for (int i = 0; i < pesos.Length; i++)
+                dgvPerfiles.Columns[i].FillWeight = pesos[i];
 
             RefrescarTablaPerfiles();
         }
@@ -1686,10 +1691,10 @@ namespace Interfaz
 
             Label lblMeta = new Label
             {
-                Text = $"CATEGORÍA: {preg.Categoria.ToUpper()}  |  DIFICULTAD: {preg.Dificultad.ToUpper()}",
-                Bounds = new Rectangle(22, 14, 460, 24),
+                Text = $"CATEGORÍA: {preg.Categoria.ToUpper()}\nDIFICULTAD: {preg.Dificultad.ToUpper()}",
+                Bounds = new Rectangle(22, 3, 470, 37),
                 ForeColor = Color.Cyan,
-                Font = new Font("Consolas", 9.5F, FontStyle.Bold)
+                Font = new Font("Consolas", 9F, FontStyle.Bold)
             };
 
             Label lblTiempo = new Label

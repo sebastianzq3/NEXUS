@@ -290,7 +290,8 @@ namespace Interfaz.Controles
             using (SolidBrush acento = new SolidBrush(Enabled || resultado != EstadoResultado.Ninguno ? borde : NexusTheme.BordeInactivo))
             {
                 float alto = (Height - corte * 2) * (0.55f + 0.45f * transicion);
-                if (alto > 2) g.FillRectangle(acento, 4.5f, (Height - alto) / 2f, 2.5f, alto);
+                // En botones estrechos (iconos, -/+) la barra taparía el contenido.
+                if (alto > 2 && Width >= 46) g.FillRectangle(acento, 4.5f, (Height - alto) / 2f, 2.5f, alto);
                 if (destacado && Enabled)
                 {
                     g.FillRectangle(acento, Width - 14, 4, 8, 2);

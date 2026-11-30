@@ -64,11 +64,16 @@ namespace Interfaz.Controles
             Font = NexusTheme.Fuente(10f);
             DoubleBuffered = true;
 
-            const int anchoTexto = 500;
-            Size medido = TextRenderer.MeasureText(texto, Font, new Size(anchoTexto, int.MaxValue),
-                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
+            int alturaMaxima = Screen.PrimaryScreen.WorkingArea.Height - 150;
+            int anchoTexto = 500;
+            Size medido = Medir(texto, anchoTexto);
 
-            int alturaMaxima = Screen.PrimaryScreen.WorkingArea.Height - 170;
+            // Los textos largos (manual) se ensanchan antes de recurrir al desplazamiento.
+            if (medido.Height + 12 > alturaMaxima)
+            {
+                anchoTexto = 700;
+                medido = Medir(texto, anchoTexto);
+            }
             int altoTexto = Math.Max(56, medido.Height + 12);
             bool conDesplazamiento = altoTexto > alturaMaxima;
             int altoVisible = Math.Min(altoTexto, alturaMaxima);
@@ -111,6 +116,10 @@ namespace Interfaz.Controles
                 ActiveControl = ok;
             }
         }
+
+        private Size Medir(string texto, int ancho)
+            => TextRenderer.MeasureText(texto, Font, new Size(ancho, int.MaxValue),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPrefix);
 
         private NexusButton CrearBoton(string texto, DialogResult resultado, Color color, int x, int y)
         {

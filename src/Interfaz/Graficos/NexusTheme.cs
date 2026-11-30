@@ -45,7 +45,7 @@ namespace Interfaz.Graficos
         /// <summary>Color de acento de cada anomalía (el mismo de los cuadrantes del Atlas).</summary>
         public static Color ColorAnomalia(Anomalia anomalia) => anomalia switch
         {
-            Anomalia.Tiempo => Verde,
+            Anomalia.Tiempo => Color.FromArgb(180, 255, 55), // Lima: se distingue de energía y cadete
             Anomalia.Espacio => Color.FromArgb(45, 150, 255),
             Anomalia.Mente => Oro,
             _ => Color.FromArgb(200, 208, 230) // Silencio
