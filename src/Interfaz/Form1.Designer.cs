@@ -1,6 +1,7 @@
 ﻿using System;
 using System.Drawing;
 using System.Windows.Forms;
+using Interfaz.Controles;
 
 // no se encontraron entradas inválidas
 
@@ -19,20 +20,20 @@ namespace Interfaz
         private Label lblSubtituloNexus;
         private DataGridView dgvPerfiles;
         private TextBox txtNuevoNombre;
-        private NumericUpDown numNuevaEdad;
-        private Button btnCargarPerfil;
-        private Button btnCrearPerfil;
-        private Button btnPurgarPerfil;
+        private NexusNumeric numNuevaEdad;
+        private NexusButton btnCargarPerfil;
+        private NexusButton btnCrearPerfil;
+        private NexusButton btnPurgarPerfil;
 
         // Persistencia Dual (JSON / SQL Server)
         private GroupBox grpPersistencia;
-        private RadioButton rbPersistenciaJson;
-        private RadioButton rbPersistenciaSql;
+        private NexusRadio rbPersistenciaJson;
+        private NexusRadio rbPersistenciaSql;
         private Label lblEstadoSql;
         private Label lblDetalleMotor;
-        private Button btnProbarSql;
-        private Button btnConfigSql;
-        private Button btnMigrarJsonASql;
+        private NexusButton btnProbarSql;
+        private NexusButton btnConfigSql;
+        private NexusButton btnMigrarJsonASql;
 
         // Controles de Pantalla 2: HUD Superior
         private Panel pnlHud;
@@ -50,19 +51,19 @@ namespace Interfaz
 
         // Lienzo Central del Mapa 40x20 (GDI+ DoubleBuffered)
         private BufferedCanvas canvasMapa;
-        private Label lblLeyendaMapa;
+        private LeyendaMapa leyendaMapa;
 
         // Panel Lateral Derecho: Controles de Hub y Log
         private Panel pnlLateral;
-        private Button btnNuevaIncursion;
-        private Button btnExtraerSector;
-        private Button btnInventario;
-        private Button btnRecargarEnergia;
-        private Button btnTienda;
-        private Button btnAtlas;
-        private Button btnManualEstado;
-        private Button btnExtraerRealidad;
-        private Button btnDesconectar;
+        private NexusButton btnNuevaIncursion;
+        private NexusButton btnExtraerSector;
+        private NexusButton btnInventario;
+        private NexusButton btnRecargarEnergia;
+        private NexusButton btnTienda;
+        private NexusButton btnAtlas;
+        private NexusButton btnManualEstado;
+        private NexusButton btnExtraerRealidad;
+        private NexusButton btnDesconectar;
         private RichTextBox rtbLog;
 
         // Timers
@@ -82,8 +83,8 @@ namespace Interfaz
             this.components = new System.ComponentModel.Container();
             this.KeyPreview = true;
             this.Text = "NEXUS TRAINING SYSTEM - Simulador Multiversal";
-            this.ClientSize = new Size(1220, 760);
-            this.MinimumSize = new Size(1220, 760);
+            this.ClientSize = new Size(1220, 676);
+            this.MinimumSize = this.SizeFromClientSize(new Size(1220, 676));
             this.StartPosition = FormStartPosition.CenterScreen;
             this.BackColor = Color.FromArgb(14, 16, 22);
             this.ForeColor = Color.FromArgb(220, 230, 240);
@@ -105,7 +106,7 @@ namespace Interfaz
                 ForeColor = Color.FromArgb(0, 255, 255),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleCenter,
-                Bounds = new Rectangle(100, 118, 1020, 34)
+                Bounds = new Rectangle(100, 100, 1020, 30)
             };
 
             this.lblSubtituloNexus = new Label
@@ -115,12 +116,12 @@ namespace Interfaz
                 ForeColor = Color.FromArgb(180, 100, 255),
                 AutoSize = false,
                 TextAlign = ContentAlignment.MiddleCenter,
-                Bounds = new Rectangle(100, 152, 1020, 22)
+                Bounds = new Rectangle(100, 132, 1020, 20)
             };
 
             this.dgvPerfiles = new DataGridView
             {
-                Bounds = new Rectangle(160, 178, 900, 260),
+                Bounds = new Rectangle(160, 158, 900, 224),
                 BackgroundColor = Color.FromArgb(22, 26, 35),
                 ForeColor = Color.FromArgb(0, 255, 140),
                 GridColor = Color.FromArgb(0, 140, 160),
@@ -146,7 +147,7 @@ namespace Interfaz
             {
                 Text = " [ REGISTRAR NUEVO EXPLORADOR ] ",
                 ForeColor = Color.Cyan,
-                Bounds = new Rectangle(160, 444, 540, 95)
+                Bounds = new Rectangle(160, 388, 540, 95)
             };
 
             Label lblNom = new Label { Text = "Designación (Nombre):", Bounds = new Rectangle(18, 26, 175, 22), ForeColor = Color.White };
@@ -159,9 +160,9 @@ namespace Interfaz
             };
 
             Label lblEd = new Label { Text = "Edad (Mín. 18):", Bounds = new Rectangle(18, 58, 175, 22), ForeColor = Color.White };
-            this.numNuevaEdad = new NumericUpDown
+            this.numNuevaEdad = new NexusNumeric
             {
-                Bounds = new Rectangle(195, 55, 85, 26),
+                Bounds = new Rectangle(195, 55, 120, 28),
                 Minimum = 18,
                 Maximum = 120,
                 Value = 20,
@@ -172,8 +173,8 @@ namespace Interfaz
             this.btnCrearPerfil = CrearBotonEstilizado("REGISTRAR Y ENTRAR", new Rectangle(388, 22, 138, 60), Color.FromArgb(0, 180, 100));
             grpNuevo.Controls.AddRange(new Control[] { lblNom, this.txtNuevoNombre, lblEd, this.numNuevaEdad, this.btnCrearPerfil });
 
-            this.btnCargarPerfil = CrearBotonEstilizado("► CARGAR PERFIL SELECCIONADO", new Rectangle(715, 448, 345, 42), Color.FromArgb(0, 150, 190));
-            this.btnPurgarPerfil = CrearBotonEstilizado("✖ PURGAR REGISTRO (BORRAR)", new Rectangle(715, 497, 345, 42), Color.FromArgb(180, 40, 50));
+            this.btnCargarPerfil = CrearBotonEstilizado("CARGAR PERFIL SELECCIONADO", new Rectangle(715, 394, 345, 42), Color.FromArgb(0, 150, 190));
+            this.btnPurgarPerfil = CrearBotonEstilizado("PURGAR REGISTRO (BORRAR)", new Rectangle(715, 441, 345, 42), Color.FromArgb(180, 40, 50));
 
             // Grupo de Persistencia Dual (JSON / SQL Server)
             this.grpPersistencia = new GroupBox
@@ -181,30 +182,30 @@ namespace Interfaz
                 Text = " [ ARQUITECTURA DE PERSISTENCIA Y MEMORIA RELACIONAL ] ",
                 ForeColor = Color.FromArgb(0, 229, 255),
                 Font = new Font("Consolas", 9.5F, FontStyle.Bold),
-                Bounds = new Rectangle(160, 546, 900, 150)
+                Bounds = new Rectangle(160, 492, 900, 150)
             };
 
-            this.rbPersistenciaJson = new RadioButton
+            this.rbPersistenciaJson = new NexusRadio
             {
-                Text = "📁 Archivo Plano JSON (%LocalAppData%)",
+                Text = "Archivo plano JSON (%LocalAppData%)",
                 Bounds = new Rectangle(20, 24, 270, 25),
                 ForeColor = Color.White,
                 Font = new Font("Consolas", 9.5F, FontStyle.Regular),
                 Checked = true
             };
 
-            this.rbPersistenciaSql = new RadioButton
+            this.rbPersistenciaSql = new NexusRadio
             {
-                Text = "🗄️ SQL Server Relacional (NexusDB)",
+                Text = "SQL Server relacional (NexusDB)",
                 Bounds = new Rectangle(295, 24, 280, 25),
                 ForeColor = Color.FromArgb(0, 255, 140),
                 Font = new Font("Consolas", 9.5F, FontStyle.Bold)
             };
 
-            this.btnProbarSql = CrearBotonEstilizado("⚡ PROBAR CONEXIÓN", new Rectangle(585, 20, 150, 30), Color.FromArgb(40, 110, 180));
+            this.btnProbarSql = CrearBotonEstilizado("PROBAR CONEXIÓN", new Rectangle(585, 20, 150, 30), Color.FromArgb(40, 110, 180));
             this.btnProbarSql.Font = new Font("Consolas", 8.5F, FontStyle.Bold);
 
-            this.btnConfigSql = CrearBotonEstilizado("⚙️ CONFIGURAR CADENA", new Rectangle(740, 20, 145, 30), Color.FromArgb(80, 70, 140));
+            this.btnConfigSql = CrearBotonEstilizado("CONFIGURAR CADENA", new Rectangle(740, 20, 145, 30), Color.FromArgb(80, 70, 140));
             this.btnConfigSql.Font = new Font("Consolas", 8.5F, FontStyle.Bold);
 
             this.lblEstadoSql = new Label
@@ -215,7 +216,7 @@ namespace Interfaz
                 ForeColor = Color.FromArgb(0, 255, 200)
             };
 
-            this.btnMigrarJsonASql = CrearBotonEstilizado("🔄 MIGRAR PARTIDAS JSON A SQL SERVER", new Rectangle(585, 54, 300, 30), Color.FromArgb(0, 140, 110));
+            this.btnMigrarJsonASql = CrearBotonEstilizado("MIGRAR PARTIDAS JSON A SQL SERVER", new Rectangle(585, 54, 300, 30), Color.FromArgb(0, 140, 110));
             this.btnMigrarJsonASql.Font = new Font("Consolas", 8.5F, FontStyle.Bold);
 
             this.lblDetalleMotor = new Label
@@ -233,6 +234,12 @@ namespace Interfaz
                 this.lblEstadoSql, this.btnMigrarJsonASql,
                 this.lblDetalleMotor
             });
+
+            this.btnProbarSql.Icono = IconoBoton.Rayo;
+            this.btnConfigSql.Icono = IconoBoton.Engranaje;
+            this.btnMigrarJsonASql.Icono = IconoBoton.Sincronizar;
+            this.btnCargarPerfil.Icono = IconoBoton.Reproducir;
+            this.btnPurgarPerfil.Icono = IconoBoton.Cruz;
 
             this.pnlPerfiles.Controls.AddRange(new Control[]
             {
@@ -254,7 +261,7 @@ namespace Interfaz
             // HUD Superior
             this.pnlHud = new Panel
             {
-                Bounds = new Rectangle(15, 12, 1190, 110),
+                Bounds = new Rectangle(15, 8, 1190, 108),
                 BackColor = Color.FromArgb(22, 26, 36),
                 BorderStyle = BorderStyle.FixedSingle
             };
@@ -306,7 +313,7 @@ namespace Interfaz
 
             this.lblRecursosVal = new Label
             {
-                Text = "FRAGMENTOS: 0  |  RESTOS (▤): 0  |  PROFICIENCIA: 0 PTS  |  MOCHILA: 1/3",
+                Text = "FRAGMENTOS: 0  |  RESTOS: 0  |  PROFICIENCIA: 0 PTS  |  MOCHILA: 1/3",
                 ForeColor = Color.Orange,
                 TextAlign = ContentAlignment.MiddleRight,
                 Bounds = new Rectangle(600, 74, 570, 24)
@@ -321,27 +328,23 @@ namespace Interfaz
                 this.lblObjetivoInfo, this.lblRecursosVal
             });
 
-            // Lienzo del Mapa 40x20 (840x520 px -> Celdas de 21x26 px)
+            // Lienzo del Mapa 40x20 (840x482 px -> Celdas de ~21x24 px)
             this.canvasMapa = new BufferedCanvas
             {
-                Bounds = new Rectangle(15, 132, 840, 520),
+                Bounds = new Rectangle(15, 124, 840, 482),
                 BackColor = Color.FromArgb(10, 12, 18),
                 BorderStyle = BorderStyle.FixedSingle
             };
 
-            this.lblLeyendaMapa = new Label
+            this.leyendaMapa = new LeyendaMapa
             {
-                Text = "[@] Cadete  [☗] Base  [☖] Campamento  [಄] Anomalía  [▤] Restos  [Ж] Enemigo  [Φ] Energía  [♡] Salud  [?] Evento\n" +
-                       "CONTROLES: [W,A,S,D / Flechas / Clic Adyacente] Moverse (3 pasos = -1 E)  |  [ESPACIO] Volver al campamento (En ☗ o ☖)",
-                ForeColor = Color.FromArgb(170, 185, 200),
-                Font = new Font("Consolas", 9.2F),
-                Bounds = new Rectangle(15, 660, 840, 85)
+                Bounds = new Rectangle(15, 610, 840, 62)
             };
 
             // Panel Lateral de Comandos y Log (SIN NUMERACIÓN)
             this.pnlLateral = new Panel
             {
-                Bounds = new Rectangle(865, 132, 340, 610),
+                Bounds = new Rectangle(865, 124, 340, 548),
                 BackColor = Color.FromArgb(20, 24, 34),
                 BorderStyle = BorderStyle.FixedSingle
             };
@@ -352,31 +355,33 @@ namespace Interfaz
                 ForeColor = Color.Cyan,
                 Font = new Font("Consolas", 11F, FontStyle.Bold),
                 TextAlign = ContentAlignment.MiddleCenter,
-                Bounds = new Rectangle(10, 10, 320, 25)
+                Bounds = new Rectangle(10, 7, 320, 24)
             };
 
-            this.btnExtraerSector = CrearBotonEstilizado("Volver al campamento [ESPACIO]", new Rectangle(14, 42, 312, 36), Color.FromArgb(0, 185, 85));
-            this.btnNuevaIncursion = CrearBotonEstilizado("Explorar realidad", new Rectangle(14, 82, 312, 36), Color.FromArgb(0, 120, 160));
-            this.btnInventario = CrearBotonEstilizado("Inventario y síntesis", new Rectangle(14, 122, 312, 36), Color.FromArgb(60, 70, 110));
-            this.btnRecargarEnergia = CrearBotonEstilizado("Recuperar energía [+5 Recarga]", new Rectangle(14, 162, 312, 36), Color.FromArgb(30, 130, 80));
-            this.btnTienda = CrearBotonEstilizado("Tienda de proficiencia [Mejoras]", new Rectangle(14, 202, 312, 36), Color.FromArgb(120, 50, 140));
-            this.btnManualEstado = CrearBotonEstilizado("Estado y manual", new Rectangle(14, 242, 312, 36), Color.FromArgb(55, 65, 85));
-            this.btnAtlas = CrearBotonEstilizado("Atlas de realidades", new Rectangle(14, 282, 312, 36), Color.FromArgb(45, 95, 125));
-            this.btnExtraerRealidad = CrearBotonEstilizado("¡Iniciar extracción total! (100%)", new Rectangle(14, 322, 312, 38), Color.FromArgb(180, 140, 0));
-            this.btnDesconectar = CrearBotonEstilizado("Guardar y cambiar perfil", new Rectangle(14, 364, 312, 34), Color.FromArgb(150, 40, 45));
+            this.btnExtraerSector = CrearBotonEstilizado("Volver al campamento [ESPACIO]", new Rectangle(14, 36, 312, 32), Color.FromArgb(0, 185, 85));
+            this.btnNuevaIncursion = CrearBotonEstilizado("Explorar realidad", new Rectangle(14, 71, 312, 32), Color.FromArgb(0, 120, 160));
+            this.btnInventario = CrearBotonEstilizado("Inventario y síntesis", new Rectangle(14, 106, 312, 32), Color.FromArgb(60, 70, 110));
+            this.btnRecargarEnergia = CrearBotonEstilizado("Recuperar energía [+5 Recarga]", new Rectangle(14, 141, 312, 32), Color.FromArgb(30, 130, 80));
+            this.btnTienda = CrearBotonEstilizado("Tienda de proficiencia [Mejoras]", new Rectangle(14, 176, 312, 32), Color.FromArgb(120, 50, 140));
+            this.btnManualEstado = CrearBotonEstilizado("Estado y manual", new Rectangle(14, 211, 312, 32), Color.FromArgb(55, 65, 85));
+            this.btnAtlas = CrearBotonEstilizado("Atlas de realidades", new Rectangle(14, 246, 312, 32), Color.FromArgb(45, 95, 125));
+            this.btnExtraerRealidad = CrearBotonEstilizado("¡Iniciar extracción total! (100%)", new Rectangle(14, 281, 312, 34), Color.FromArgb(180, 140, 0));
+            this.btnDesconectar = CrearBotonEstilizado("Guardar y cambiar perfil", new Rectangle(14, 318, 312, 30), Color.FromArgb(150, 40, 45));
 
             Label lblLogTitle = new Label
             {
-                Text = "── REGISTRO DE TELEMETRÍA (LOG) ──",
+                Text = "── TELEMETRÍA ──",
                 ForeColor = Color.Orange,
                 Font = new Font("Consolas", 9.5F, FontStyle.Bold),
-                TextAlign = ContentAlignment.MiddleCenter,
-                Bounds = new Rectangle(10, 404, 320, 20)
+                TextAlign = ContentAlignment.MiddleLeft,
+                Bounds = new Rectangle(12, 355, 138, 28)
             };
+
+            ControlAudio audioJuego = new ControlAudio { Bounds = new Rectangle(160, 355, 166, 28) };
 
             this.rtbLog = new RichTextBox
             {
-                Bounds = new Rectangle(14, 426, 312, 170),
+                Bounds = new Rectangle(14, 390, 312, 146),
                 BackColor = Color.FromArgb(12, 14, 20),
                 ForeColor = Color.SpringGreen,
                 Font = new Font("Consolas", 9F),
@@ -389,12 +394,12 @@ namespace Interfaz
                 lblMenuCmd, this.btnExtraerSector, this.btnNuevaIncursion,
                 this.btnInventario, this.btnRecargarEnergia, this.btnTienda,
                 this.btnManualEstado, this.btnAtlas, this.btnExtraerRealidad,
-                this.btnDesconectar, lblLogTitle, this.rtbLog
+                this.btnDesconectar, lblLogTitle, audioJuego, this.rtbLog
             });
 
             this.pnlJuego.Controls.AddRange(new Control[]
             {
-                this.pnlHud, this.canvasMapa, this.lblLeyendaMapa, this.pnlLateral
+                this.pnlHud, this.canvasMapa, this.leyendaMapa, this.pnlLateral
             });
 
             this.Controls.Add(this.pnlJuego);
@@ -407,22 +412,18 @@ namespace Interfaz
             };
         }
 
-        private Button CrearBotonEstilizado(string texto, Rectangle bounds, Color colorBase)
+        private NexusButton CrearBotonEstilizado(string texto, Rectangle bounds, Color colorBase)
         {
-            Button btn = new Button
+            return new NexusButton
             {
                 Text = texto,
                 Bounds = bounds,
-                BackColor = colorBase,
-                ForeColor = Color.White,
-                FlatStyle = FlatStyle.Flat,
+                ColorBase = colorBase,
                 Font = new Font("Consolas", 9.5F, FontStyle.Bold),
-                Cursor = Cursors.Hand,
-                TabStop = false
+                TabStop = false,
+                // Sin foco de teclado: las flechas quedan reservadas para el mapa.
+                Enfocable = false
             };
-            btn.FlatAppearance.BorderColor = Color.FromArgb(100, 220, 255);
-            btn.FlatAppearance.BorderSize = 1;
-            return btn;
         }
     }
 

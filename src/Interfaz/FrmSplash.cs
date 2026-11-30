@@ -3,6 +3,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Windows.Forms;
+using Interfaz.Audio;
 
 namespace Interfaz
 {
@@ -182,6 +183,12 @@ namespace Interfaz
                 g.DrawString("NEXUS v1.0 — Desarrollado por Sebastián Zubieta Quiroga", fFirma, Brushes.LightGray, new RectangleF(0, 352, w, 22), sfCenter);
                 g.DrawString("Haz clic o presiona cualquier tecla para omitir", fSkip, Brushes.DimGray, new RectangleF(0, 378, w, 18), sfCenter);
             }
+        }
+
+        protected override void OnShown(EventArgs e)
+        {
+            base.OnShown(e);
+            NexusAudioService.Actual.Reproducir(SonidoNexus.Arranque);
         }
 
         protected override void OnFormClosed(FormClosedEventArgs e)

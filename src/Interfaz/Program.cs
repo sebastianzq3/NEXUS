@@ -1,5 +1,6 @@
 using System;
 using System.Windows.Forms;
+using Interfaz.Audio;
 
 namespace Interfaz
 {
@@ -13,12 +14,16 @@ namespace Interfaz
         {
             ApplicationConfiguration.Initialize();
 
-            using (FrmSplash splash = new FrmSplash())
+            // El servicio de audio se libera al salir (guarda volumen y silencio).
+            using (NexusAudioService.Actual)
             {
-                splash.ShowDialog();
-            }
+                using (FrmSplash splash = new FrmSplash())
+                {
+                    splash.ShowDialog();
+                }
 
-            Application.Run(new Form1());
+                Application.Run(new Form1());
+            }
         }
     }
 }
