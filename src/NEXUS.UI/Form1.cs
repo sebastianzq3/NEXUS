@@ -63,6 +63,7 @@ namespace Nexus.UI
         private float anguloJugador = 0f;   // Orientación visual del cadete (0 = arriba)
         private float anguloObjetivo = 0f;
         private bool modoExploracionAnterior = false; // Detecta cambios Campamento <-> Exploración
+        private EstadoIris estadoIrisAnterior = EstadoIris.Dormida;
 
         // --- MÓDULO DIDÁCTICO C# ---
         private readonly CSharpQuestionBank bancoPreguntas = new CSharpQuestionBank();
@@ -827,6 +828,8 @@ namespace Nexus.UI
             enExpedicion = false;
             anguloJugador = anguloObjetivo = 0f;
             modoExploracionAnterior = false;
+            // Cargar un perfil con I.R.I.S. ya despierta no dispara la alerta.
+            estadoIrisAnterior = realidadAsignada.Estabilidad > 50 ? EstadoIris.Dormida : EstadoIris.Acechando;
 
             ActualizarHUD();
             canvasMapa.Invalidate();
@@ -2177,10 +2180,12 @@ namespace Nexus.UI
             irisActual.EscanearVulnerabilidad(realidadAsignada, out string alertaSombra);
 
             if (!string.IsNullOrEmpty(alertaSombra))
-            {
                 AgregarLog(alertaSombra, Color.Gold);
+
+            // La alerta suena una sola vez, cuando I.R.I.S. despierta; los avisos periódicos son solo texto.
+            if (estadoIrisAnterior == EstadoIris.Dormida && irisActual.EstadoActual == EstadoIris.Acechando)
                 Sonar(NexusSound.IrisAlert);
-            }
+            estadoIrisAnterior = irisActual.EstadoActual;
 
             ActualizarHUD();
             canvasMapa.Invalidate();
