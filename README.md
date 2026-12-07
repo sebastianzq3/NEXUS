@@ -1,6 +1,7 @@
 # 🌐 NEXUS - Sistema de Simulación y Gestión Multiversal
 
-![Version](https://img.shields.io/badge/version-2.0.0-00E5FF?style=for-the-badge)
+![Release](https://img.shields.io/badge/release-v1.0.0--rc.1-00E5FF?style=for-the-badge)
+![CI](https://github.com/sebastianzq3/NEXUS/actions/workflows/release.yml/badge.svg)
 ![C#](https://img.shields.io/badge/c%23-%23239120.svg?style=for-the-badge&logo=c-sharp&logoColor=white)
 ![.Net](https://img.shields.io/badge/.NET%2010-5C2D91?style=for-the-badge&logo=.net&logoColor=white)
 ![Windows Forms](https://img.shields.io/badge/Windows%20Forms-0078D6?style=for-the-badge&logo=windows&logoColor=white)
@@ -12,6 +13,36 @@
 ![Exploración táctica en NEXUS](docs/evidence/screenshots/04-exploration.png)
 
 Documentos principales: [Despliegue](docs/deployment.md) · [Revisión de ingeniería](ENGINEERING_REVIEW.md) · [Arquitectura](docs/current-architecture.md) · [Modelo de datos](docs/data-model.md)
+
+---
+
+## 🚀 Release Candidate 1: guía rápida para QA
+
+**Versión a evaluar:** [`v1.0.0-rc.1`](https://github.com/sebastianzq3/NEXUS/releases/tag/v1.0.0-rc.1) (versión interna del juego: 2.0.0). Notas: [docs/release-notes/v1.0.0-rc.1.md](docs/release-notes/v1.0.0-rc.1.md).
+
+### Instalar y ejecutar (sin compilar)
+1. Descarga **`NEXUS_Setup_v1.0.0-rc.1.exe`** desde [Releases](https://github.com/sebastianzq3/NEXUS/releases) (Windows 10/11 de 64 bits; incluye .NET, no hace falta instalar nada más).
+2. Ejecútalo. Windows SmartScreen puede avisar porque el instalador no está firmado: **Más información → Ejecutar de todas formas**. Sin permisos de administrador elige *Instalar solo para mí*.
+3. Abre NEXUS desde el menú Inicio. Alternativa sin instalar: descarga `NEXUS_v1.0.0-rc.1_portable_win-x64.zip`, descomprímelo y abre `NEXUS.exe`.
+
+El instalador está **conectado a GitHub**: lo genera GitHub Actions al publicar cada Release, y el juego consulta GitHub Releases al iniciar y avisa en el pie de la pantalla de perfiles si hay una versión nueva.
+
+### Datos de prueba
+- **Modo JSON (predeterminado):** no necesita base de datos ni usuarios. Escribe un nombre en *Nuevo explorador* y completa la edad (mínimo 18) y regístralo. Las partidas se guardan en `%LocalAppData%\NEXUS\Saves`.
+- **Modo SQL Server (opcional):** con SQL Server Express (`.\SQLEXPRESS`) ejecuta desde el código fuente `database\run_scripts.ps1` (ver la sección *Base de datos*). Crea `NexusDB` con las 28 preguntas; se entra con la cuenta de Windows, sin contraseña.
+- No hay contraseñas en el repositorio. Las cuentas SQL de jugadores se crean con `create_player.ps1`, que pide la contraseña sin mostrarla.
+
+### Guion sugerido de pruebas
+1. Registra un explorador y entra en **Modo Exploración**. Muévete con `WASD`, flechas o clic.
+2. Recoge restos y núcleos, pelea en un combate (ligero, pesado, bloqueo, escape) y responde una trivia de C#.
+3. Usa inventario y tienda en el campamento; vuelve con `ESPACIO` sobre la Base.
+4. **Guardar y continuar:** cierra la aplicación a mitad de una expedición, ábrela y carga el perfil: debes seguir en la misma casilla con el mismo mapa e inventario.
+5. CRUD de perfiles: crear, cargar, registrar un nombre repetido (pide confirmación) y purgar un perfil (no reaparece al cerrar).
+6. Abre el **Atlas de Realidades** y su **historial de incursiones**.
+7. En modo SQL Server: **Administración de preguntas** (crear, editar y activar o desactivar preguntas).
+
+### Juego en red local (SQL Server compartido): experimental
+Un equipo con SQL Server sirve la base y cada jugador se conecta desde su PC. Requiere TCP 1433 habilitado, autenticación mixta y una cuenta por jugador (`database\create_player.ps1 -Usuario <nombre>`). En el juego, **Configurar cadena** con `Server=tcp:<IP-del-servidor>,1433;Database=NexusDB;User ID=<usuario>;Encrypt=True;TrustServerCertificate=True;` y la contraseña en su campo. Este escenario **no se ha probado** entre varios equipos (ver limitaciones).
 
 ---
 
@@ -133,6 +164,15 @@ powershell -ExecutionPolicy Bypass -File .\src\scripts\publish.ps1
 
 Ejecuta las pruebas, publica la versión autónoma en `src/publish/win-x64` (borra la anterior) y, si hay Inno Setup 6 o 7, genera `src/installer/output/NEXUS_Setup_v2.0.0.exe` y muestra su SHA-256. El instalador no está firmado digitalmente.
 
+**Publicación automática:** [`.github/workflows/release.yml`](.github/workflows/release.yml) ejecuta las pruebas en cada push. Al subir una etiqueta `v*` genera el instalador y el ZIP portátil y crea la Release en GitHub con sus huellas SHA-256:
+
+```powershell
+git tag v1.0.0-rc.1
+```
+```powershell
+git push origin v1.0.0-rc.1
+```
+
 > El archivo `NEXUS_Setup_v1.0.exe` que sigue en el repositorio es de la versión anterior y no es compatible con la base de datos 2.0.
 
 ---
@@ -163,6 +203,7 @@ Ejecuta las pruebas, publica la versión autónoma en `src/publish/win-x64` (bor
  ┃ ┣ 📂 installer/NEXUS_Setup.iss
  ┃ ┗ 📜 NEXUS.sln
  ┣ 📂 tests/NEXUS.Tests/            # Pruebas automatizadas
+ ┣ 📂 .github/workflows/            # CI y publicación de Releases con instalador
  ┣ 📜 ENGINEERING_REVIEW.md         # Revisión técnica, base de datos e infraestructura
  ┗ 📜 README.md
 ```
@@ -215,12 +256,17 @@ El volumen y el silencio se guardan en `%LocalAppData%\NEXUS\audio.json`.
 
 ---
 
-## ⚠️ Limitaciones conocidas
-- Los scripts de Linux, el inicio de sesión con autenticación de SQL Server y la conexión por red **no se han probado** en un servidor real.
-- El instalador 2.0.0 se genera correctamente, pero su instalación en un equipo limpio sigue pendiente ([lista de pruebas](docs/clean-install-testing.md)).
+## ⚠️ Errores y limitaciones conocidas
+Los problemas abiertos están en [Issues](https://github.com/sebastianzq3/NEXUS/issues).
+
+- El juego en red (varios equipos contra un SQL Server compartido), los scripts de Linux y la autenticación de SQL Server **no se han probado** en un servidor real.
+- La instalación en un equipo limpio sigue pendiente de comprobar ([lista de pruebas](docs/clean-install-testing.md)).
+- El instalador no está firmado: SmartScreen muestra una advertencia.
 - Los jugadores que comparten una misma cuenta de base de datos ven los mismos perfiles: cada persona necesita su cuenta.
-- Mientras hay una operación en la pantalla de perfiles, sus rótulos se ven atenuados.
-- No hay actualización automática ni firma digital.
+- Cada guardado en SQL Server envía el historial completo de incursiones.
+- No hay actualización automática: el juego avisa de la nueva versión y abre la página de descarga.
+- La etiqueta de la Release (`v1.0.0-rc.1`) no coincide con la versión interna del juego (2.0.0), que se mantiene por compatibilidad con la base de datos.
+- La interfaz no tiene pruebas automatizadas y `Form1.cs` sigue concentrando los modales.
 
 ---
 
