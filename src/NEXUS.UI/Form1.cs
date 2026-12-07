@@ -4,6 +4,7 @@ using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.IO;
 using System.Linq;
+using System.Threading.Tasks;
 using System.Windows.Forms;
 using Nexus.Core;
 using Nexus.Core.Persistence;
@@ -170,6 +171,28 @@ namespace Nexus.UI
                 BackColor = Color.FromArgb(10, 12, 18)
             };
             pnlPerfiles.Controls.Add(lblCreditosPie);
+
+            Shown += async (s, e) => await AvisarActualizacionAsync();
+        }
+
+        /// <summary>
+        /// Si GitHub Releases tiene una versión distinta a la instalada, el pie de la
+        /// pantalla de perfiles lo indica y abre la página de descarga al hacer clic.
+        /// </summary>
+        private async Task AvisarActualizacionAsync()
+        {
+            var nueva = await UpdateChecker.BuscarAsync();
+            if (nueva == null || IsDisposed || lblCreditosPie.IsDisposed) return;
+
+            var (etiqueta, url) = nueva.Value;
+            lblCreditosPie.Text = $"Versión publicada en GitHub: {etiqueta} (instalada: {UpdateChecker.EtiquetaActual}) — haz clic para descargarla";
+            lblCreditosPie.ForeColor = Color.FromArgb(0, 229, 255);
+            lblCreditosPie.Cursor = Cursors.Hand;
+            lblCreditosPie.Click += (s, e) =>
+            {
+                try { System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(url) { UseShellExecute = true }); }
+                catch (Exception ex) { Log.Escribir("Abrir página de descarga", ex); }
+            };
         }
 
         private void InicializarAnimacionMapa()

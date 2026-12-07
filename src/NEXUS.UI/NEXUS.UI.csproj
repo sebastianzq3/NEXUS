@@ -26,6 +26,11 @@
     </Content>
   </ItemGroup>
 
+  <!-- GitHub Actions compila con -p:ReleaseTag=vX.Y.Z para activar el aviso de actualizaciones -->
+  <ItemGroup Condition="'$(ReleaseTag)' != ''">
+    <AssemblyMetadata Include="ReleaseTag" Value="$(ReleaseTag)" />
+  </ItemGroup>
+
   <ItemGroup>
     <ProjectReference Include="../NEXUS.Core/NEXUS.Core.csproj" />
   </ItemGroup>

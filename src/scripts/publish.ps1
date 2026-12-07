@@ -5,12 +5,15 @@
     No ejecuta las pruebas antes de publicar.
 .PARAMETER SinInstalador
     Solo genera la carpeta publicada.
+.PARAMETER ReleaseTag
+    Etiqueta de GitHub Release (p. ej. v1.0.0-rc.1). Activa el aviso de actualizaciones del juego.
 .EXAMPLE
     powershell -ExecutionPolicy Bypass -File .\src\scripts\publish.ps1
 #>
 param(
     [switch]$SinPruebas,
-    [switch]$SinInstalador
+    [switch]$SinInstalador,
+    [string]$ReleaseTag
 )
 
 $ErrorActionPreference = "Stop"
@@ -44,6 +47,7 @@ dotnet publish $CsprojPath `
     -r win-x64 `
     --self-contained true `
     -p:PublishReadyToRun=true `
+    -p:ReleaseTag=$ReleaseTag `
     -o $OutputDir
 
 if ($LASTEXITCODE -ne 0) {
@@ -79,7 +83,8 @@ if (-not $SinInstalador) {
         "$env:ProgramFiles\Inno Setup 7\ISCC.exe",
         "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
         "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
-        "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe"
+        "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe",
+        "$env:LOCALAPPDATA\Programs\Inno Setup 7\ISCC.exe"
     ) | Where-Object { Test-Path $_ } | Select-Object -First 1
 
     if (-not $iscc) {
