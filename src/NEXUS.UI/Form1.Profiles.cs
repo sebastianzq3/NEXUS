@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Data.Common;
 using System.Drawing;
@@ -109,6 +109,45 @@ namespace Nexus.UI
             }
         }
 
+        private readonly List<Control> controlesBloqueados = new();
+
+        /// <summary>
+        /// Desactiva solo los controles interactivos de la pantalla de perfiles (botones,
+        /// tabla, campos) durante una operación. Los rótulos y contenedores quedan activos
+        /// para que el texto no se vea atenuado mientras se espera al almacenamiento.
+        /// </summary>
+        private void BloquearControlesPerfiles(bool bloquear)
+        {
+            if (!bloquear)
+            {
+                foreach (var control in controlesBloqueados)
+                    if (!control.IsDisposed) control.Enabled = true;
+                controlesBloqueados.Clear();
+                return;
+            }
+
+            controlesBloqueados.Clear();
+            Recorrer(pnlPerfiles);
+
+            void Recorrer(Control padre)
+            {
+                foreach (Control hijo in padre.Controls)
+                {
+                    if (hijo is Label || hijo is PictureBox || hijo is AudioControl) continue;
+                    if (hijo is GroupBox || hijo is Panel)
+                    {
+                        Recorrer(hijo);
+                        continue;
+                    }
+                    if (hijo.Enabled)
+                    {
+                        hijo.Enabled = false;
+                        controlesBloqueados.Add(hijo);
+                    }
+                }
+            }
+        }
+
         /// <summary>
         /// Ejecuta una operación de almacenamiento sin congelar la ventana: bloquea la
         /// pantalla de perfiles mientras dura e informa de los fallos.
@@ -117,7 +156,7 @@ namespace Nexus.UI
         {
             if (operacionEnCurso) return;
             operacionEnCurso = true;
-            pnlPerfiles.Enabled = false;
+            BloquearControlesPerfiles(true);
             UseWaitCursor = true;
             try
             {
@@ -137,7 +176,7 @@ namespace Nexus.UI
                 operacionEnCurso = false;
                 if (!IsDisposed)
                 {
-                    pnlPerfiles.Enabled = true;
+                    BloquearControlesPerfiles(false);
                     UseWaitCursor = false;
                 }
             }
